@@ -1,0 +1,68 @@
+# Environment
+.env
+.env.*
+!.env.example
+
+# Credentials
+*.pem
+*.key
+credentials.json
+secrets.json
+
+# Dependencies
+node_modules/
+vendor/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# External repositories
+research/repositories/
+
+# Build outputs
+dist/
+build/
+out/
+target/
+
+# Temporary files
+tmp/
+temp/
+.cache/
+*.tmp
+*.log
+
+# Generated artifacts
+artifacts/
+recordings/
+downloads/
+
+# Browser automation
+playwright-report/
+test-results/
+.pw-auth/
+.playwright/
+browser-data/
+
+# Local models
+models/
+*.onnx
+*.safetensors
+*.gguf
+
+# Local databases
+*.sqlite
+*.sqlite3
+
+# IDE
+.idea/
+.vscode/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Local agent configuration
+.codex/
+.claude/settings.local.json

@@ -1,0 +1,21 @@
+services:
+  dash-review:
+    build: .
+    user: "${DASH_REVIEW_UID:-1000}:${DASH_REVIEW_GID:-1000}"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "127.0.0.1:4173:4173"
+    volumes:
+      - type: bind
+        source: ./artifacts/library
+        target: /library
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [dash_review_viewer]
+
+networks:
+  dash_review_viewer: {}

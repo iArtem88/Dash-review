@@ -1,0 +1,106 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Dash Review dashboard 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "project", "title", "base", "head", "files"],
+  "anyOf": [{"required":["brief"]}, {"required":["result"]}],
+  "properties": {
+    "version": {"const": 1},
+    "project": {"$ref":"#/definitions/label"},
+    "title": {"$ref":"#/definitions/label"},
+    "task": {"$ref":"#/definitions/label"},
+    "source": {"$ref":"#/definitions/text"},
+    "base": {"$ref":"#/definitions/label"},
+    "head": {"$ref":"#/definitions/label"},
+    "files": {"type":"array","items":{"$ref":"#/definitions/path"},"minItems":1,"maxItems":20,"uniqueItems":true},
+    "brief": {"$ref":"#/definitions/chapters"},
+    "result": {"$ref":"#/definitions/chapters"},
+    "voices": {"type":"array","items":{"$ref":"#/definitions/voice"},"maxItems":6},
+    "checks": {"type":"array","items":{"$ref":"#/definitions/check"},"maxItems":100},
+    "usage": {
+      "type":"object","additionalProperties":false,
+      "required":["input","output","source"],
+      "properties":{
+        "input":{"$ref":"#/definitions/count"},"output":{"$ref":"#/definitions/count"},
+        "requests":{"$ref":"#/definitions/count"},
+        "cacheRead":{"$ref":"#/definitions/count"},"cacheWrite":{"$ref":"#/definitions/count"},
+        "source":{"$ref":"#/definitions/text"}
+      }
+    }
+  },
+  "definitions": {
+    "count":{"type":"integer","minimum":0,"maximum":9007199254740991},
+    "text":{"type":"string","minLength":1,"maxLength":3000},
+    "label":{"type":"string","minLength":1,"maxLength":150},
+    "path":{"type":"string","minLength":1,"maxLength":1024},
+    "line":{"type":"integer","minimum":1},
+    "ref":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$"},
+    "unit":{"type":"number","minimum":0,"maximum":1},
+    "tab":{
+      "type":"object","additionalProperties":false,"required":["path"],
+      "oneOf":[{"required":["line"]},{"required":["symbol"]}],
+      "properties":{
+        "path":{"$ref":"#/definitions/path"},"line":{"$ref":"#/definitions/line"},
+        "symbol":{"$ref":"#/definitions/path"},"view":{"enum":["before","after","diff"]},
+        "label":{"$ref":"#/definitions/label"},"note":{"$ref":"#/definitions/text"}
+      }
+    },
+    "frame":{
+      "type":"object","additionalProperties":false,"required":["at","image"],
+      "properties":{
+        "at":{"type":"number","minimum":0,"exclusiveMaximum":1},"image":{"$ref":"#/definitions/path"},
+        "x":{"$ref":"#/definitions/unit"},"y":{"$ref":"#/definitions/unit"}
+      }
+    },
+    "chapters":{
+      "type":"array","minItems":1,"maxItems":100,
+      "items":{
+        "type":"object","additionalProperties":false,
+        "required":["title","path"],
+        "oneOf":[{"required":["line"]},{"required":["symbol"]}],
+        "allOf":[{"oneOf":[{"required":["text"]},{"required":["check"]}]}],
+        "properties":{
+          "title":{"$ref":"#/definitions/label"},"text":{"$ref":"#/definitions/text"},
+          "symbol":{"$ref":"#/definitions/path"},"check":{"$ref":"#/definitions/ref"},
+          "path":{"$ref":"#/definitions/path"},"line":{"$ref":"#/definitions/line"},
+          "label":{"$ref":"#/definitions/label"},"note":{"$ref":"#/definitions/text"},
+          "view":{"enum":["before","after","diff"]},"criterion":{"anyOf":[{"$ref":"#/definitions/line"},{"type":"null"}]},
+          "detail":{"$ref":"#/definitions/text"},"seconds":{"type":"number","minimum":0.5,"maximum":300},
+          "tabs":{"type":"array","maxItems":12,"items":{"$ref":"#/definitions/tab"}},
+          "frames":{"type":"array","minItems":1,"maxItems":60,"items":{"$ref":"#/definitions/frame"}}
+        }
+      }
+    },
+    "track":{
+      "type":"object","additionalProperties":false,"required":["file","ends"],
+      "properties":{
+        "file":{"$ref":"#/definitions/path"},
+        "fingerprint":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+        "ends":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"number","exclusiveMinimum":0,"maximum":900}}
+      }
+    },
+    "voice":{
+      "type":"object","additionalProperties":false,"required":["label"],
+      "properties":{
+        "label":{"$ref":"#/definitions/label"},"credit":{"$ref":"#/definitions/text"},
+        "brief":{"$ref":"#/definitions/track"},"result":{"$ref":"#/definitions/track"}
+      }
+    },
+    "check":{"oneOf":[{"$ref":"#/definitions/authorCheck"},{"$ref":"#/definitions/reportCheck"}]},
+    "reportCheck":{
+      "type":"object","additionalProperties":false,"required":["name","ref","scope"],
+      "properties":{
+        "name":{"$ref":"#/definitions/label"},"ref":{"$ref":"#/definitions/ref"},
+        "scope":{"type":"string","maxLength":300,"minLength":1,"pattern":"^[^\\r\\n\\t]+$"}
+      }
+    },
+    "authorCheck":{
+      "type":"object","additionalProperties":false,"required":["name","revision","status"],
+      "properties":{
+        "name":{"$ref":"#/definitions/label"},"revision":{"type":"string","pattern":"^[a-f0-9]{40}([a-f0-9]{24})?$"},
+        "status":{"enum":["passed","failed","skipped"]},"note":{"$ref":"#/definitions/text"}
+      }
+    }
+  }
+}

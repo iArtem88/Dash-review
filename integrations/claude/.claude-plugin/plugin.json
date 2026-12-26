@@ -1,0 +1,23 @@
+{
+  "name": "dash-review",
+  "author": {"name":"Dash Review"},
+  "description": "Интерактивный разбор задачи и результата в локальном браузере. Вопросы возвращаются в этот диалог.",
+  "version": "0.7.0",
+  "mcpServers": {
+    "dash-review": {
+      "command": "node",
+      "args": ["${DASH_REVIEW_ROOT}/src/bridge.mjs"],
+      "env": {
+        "DASH_REVIEW_PROJECT": "${DASH_REVIEW_PROJECT}",
+        "DASH_REVIEW_WORKTREE": "${DASH_REVIEW_WORKTREE}",
+        "DASH_REVIEW_ALLOW_SECRET_LIKE": "${DASH_REVIEW_ALLOW_SECRET_LIKE}",
+        "DASH_REVIEW_SESSIONS": "${DASH_REVIEW_SESSIONS}",
+        "DASH_REVIEW_MEDIA": "${DASH_REVIEW_MEDIA}",
+        "DASH_REVIEW_EVIDENCE": "${DASH_REVIEW_EVIDENCE}",
+        "DASH_REVIEW_PIPER": "${DASH_REVIEW_PIPER}",
+        "DASH_REVIEW_VOICE": "${DASH_REVIEW_VOICE}",
+        "DASH_REVIEW_VOSK": "${DASH_REVIEW_VOSK}"
+      }
+    }
+  }
+}

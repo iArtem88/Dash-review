@@ -1,0 +1,149 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn,spawnSync} from 'node:child_process';
+import {chmodSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {delimiter,join} from 'node:path';
+import {dataRoot,installedVoice,packageRoot} from '../src/home.mjs';
+import {doctor,personalSkill} from '../src/setup.mjs';
+
+const cli=join(packageRoot,'src/cli.mjs');
+const sandbox=t=>{
+    const dir=mkdtempSync(join(tmpdir(),'dash-review-setup-'));
+    t.after(()=>rmSync(dir,{recursive:true,force:true}));
+    return dir;
+};
+// Stand-ins for the agent CLIs: they only record how they were called.
+const fakeTools=(dir,names)=>{
+    const bin=join(dir,'bin'),log=join(dir,'calls.log');
+    mkdirSync(bin);
+    for(const name of names){
+        writeFileSync(join(bin,name),'#!/bin/sh\nprintf \'%s\\n\' "'+name+' $*" >> "'+log+'"\n');
+        chmodSync(join(bin,name),0o755);
+    }
+    return {env:{...process.env,PATH:bin+delimiter+process.env.PATH},calls:()=>existsSync(log)?readFileSync(log,'utf8').trim().split('\n'):[]};
+};
+const run=(args,env)=>spawnSync(process.execPath,[cli,...args],{env,encoding:'utf8'});
+
+test('keeps data in the checkout for development and honours DASH_REVIEW_HOME',t=>{
+    const dir=sandbox(t);
+    assert.equal(dataRoot({DASH_REVIEW_HOME:dir}),dir);
+    assert.equal(dataRoot({}),join(packageRoot,existsSync(join(packageRoot,'.git'))?'artifacts':''));
+    assert.equal(installedVoice({DASH_REVIEW_HOME:dir}),null);
+    mkdirSync(join(dir,'voice'));
+    writeFileSync(join(dir,'voice','voice.json'),'{}');
+    assert.deepEqual(installedVoice({DASH_REVIEW_HOME:dir}),{profile:join(dir,'voice','voice.json'),media:join(dir,'media')});
+});
+
+test('connects Claude Code: user-scope server with absolute paths and a personal skill',t=>{
+    const dir=sandbox(t),tools=fakeTools(dir,['claude']);
+    const env={...tools.env,CLAUDE_CONFIG_DIR:join(dir,'claude')};
+    const done=run(['setup','claude'],env);
+    assert.equal(done.status,0,done.stderr);
+    const calls=tools.calls();
+    assert.equal(calls.at(-2),'claude mcp remove --scope user dash-review');
+    assert.equal(calls.at(-1),'claude mcp add --scope user dash-review -- '+process.execPath+' '+cli+' mcp');
+    const skill=readFileSync(join(dir,'claude','skills','dash-review','SKILL.md'),'utf8');
+    assert.match(skill,/^---\nname: dash-review\n/);
+    assert.ok(skill.includes(join(packageRoot,'examples/agent.md')));
+    assert.doesNotMatch(skill,/DASH_REVIEW_ROOT/);
+    assert.equal(skill,personalSkill());
+    // Running it again replaces its own skill, but never somebody else's file.
+    assert.equal(run(['setup','claude'],env).status,0);
+    writeFileSync(join(dir,'claude','skills','dash-review','SKILL.md'),'mine');
+    const refused=run(['setup','claude'],env);
+    assert.equal(refused.status,1);
+    assert.match(refused.stderr,/--force/);
+    assert.equal(readFileSync(join(dir,'claude','skills','dash-review','SKILL.md'),'utf8'),'mine');
+    assert.equal(run(['setup','claude','--force'],env).status,0);
+});
+
+test('connects Codex and can pin a project',t=>{
+    const dir=sandbox(t),tools=fakeTools(dir,['codex']);
+    const repo=join(dir,'repo');
+    mkdirSync(join(repo,'.git'),{recursive:true});
+    assert.equal(run(['setup','codex','--project',repo],tools.env).status,0);
+    assert.equal(tools.calls().at(-1),'codex mcp add dash-review --env DASH_REVIEW_PROJECT='+repo+' -- '+process.execPath+' '+cli+' mcp');
+    const wrong=run(['setup','codex','--project',dir],tools.env);
+    assert.equal(wrong.status,1);
+    assert.match(wrong.stderr,/корень локального Git/);
+});
+
+test('prints the plan without touching anything and explains a missing agent',t=>{
+    const dir=sandbox(t),tools=fakeTools(dir,[]);
+    const env={...tools.env,CLAUDE_CONFIG_DIR:join(dir,'claude'),DASH_REVIEW_HOME:join(dir,'home')};
+    for(const target of ['claude','codex','voice']){
+        const printed=run(['setup',target,'--print'],env);
+        assert.equal(printed.status,0,printed.stderr);
+        assert.ok(printed.stdout.length>40);
+    }
+    assert.equal(existsSync(join(dir,'claude')),false);
+    assert.equal(existsSync(join(dir,'home')),false);
+    assert.equal(tools.calls().length,0);
+    assert.equal(run(['setup','nothing'],env).status,1);
+    // A PATH without the agent: the command is shown for manual use.
+    const bare={...env,PATH:join(dir,'bin')};
+    const missing=spawnSync(process.execPath,[cli,'setup','claude'],{env:bare,encoding:'utf8'});
+    assert.equal(missing.status,1);
+    assert.match(missing.stderr,/claude не найдена[\s\S]*claude mcp add --scope user dash-review/);
+});
+
+test('doctor reports the required parts',async()=>{
+    const {ok,lines}=await doctor({DASH_REVIEW_HOME:'/nonexistent/dash-review-home'});
+    assert.equal(typeof ok,'boolean');
+    assert.ok(lines.some(line=>line.includes('Node.js '+process.versions.node)));
+    assert.ok(lines.some(line=>line.includes('dash-review setup voice')));
+    assert.ok(lines.at(-1).endsWith('/nonexistent/dash-review-home'));
+    // On Windows the engine runs in the container, so Docker and the image are what is required.
+    const windows=await doctor({DASH_REVIEW_HOME:'/nonexistent/dash-review-home'},'win32');
+    assert.ok(windows.lines[0].includes('движок работает в Docker'));
+    assert.ok(windows.lines.some(line=>/Образ dash-review-engine:/.test(line)));
+});
+
+test('plans the container run: read-only project, data on the host, loopback port, paths inside the current directory',async()=>{
+    const {dockerPlan,wantsDocker,image}=await import('../src/docker.mjs');
+    assert.equal(wantsDocker('auto',{},'linux'),false);
+    assert.equal(wantsDocker('auto',{},'win32'),true);
+    assert.equal(wantsDocker('auto',{DASH_REVIEW_DOCKER:'1'},'linux'),true);
+    assert.equal(wantsDocker('auto',{DASH_REVIEW_DOCKER:'0'},'win32'),false);
+    assert.equal(wantsDocker('auto',{DASH_REVIEW_CONTAINER:'1',DASH_REVIEW_DOCKER:'1'},'linux'),false);
+    assert.equal(wantsDocker('setup',{},'win32'),false);
+    const posix={cwd:'/srv/dev/shop',env:{},platform:'linux',data:'/srv/dev/.dash-review',user:'1000:1000'};
+    const auto=dockerPlan('auto',['--file','src/a.php','--markdown','docs/task.md','--task','T-1'],posix);
+    assert.deepEqual(auto.slice(0,4),['run','--rm','-i','--init']);
+    for(const pair of [['-v','/srv/dev/shop:/repo:ro'],['-v','/srv/dev/shop:/work:ro'],['-v','/srv/dev/.dash-review:/data'],['--user','1000:1000']])
+        assert.ok(auto.join(' ').includes(pair.join(' ')),pair.join(' '));
+    assert.deepEqual(auto.slice(auto.indexOf(image)),[image,'auto','--file','src/a.php','--markdown','docs/task.md','--task','T-1','--repo','/repo']);
+    assert.ok(!auto.includes('-p'));
+    // Another repository is mounted as the project; files next to the caller stay reachable.
+    const other=dockerPlan('build',['story.json','--repo','../api','--replace'],posix);
+    assert.ok(other.join(' ').includes('-v /srv/dev/api:/repo:ro'));
+    assert.deepEqual(other.slice(other.indexOf(image)),[image,'build','story.json','--repo','/repo','--replace']);
+    assert.throws(()=>dockerPlan('build',['/etc/story.json'],posix),/внутри текущего каталога/);
+    assert.throws(()=>dockerPlan('auto',['--file','a','--markdown','../task.md'],posix),/внутри текущего каталога/);
+    assert.throws(()=>dockerPlan('auto',['--file','a','--dir','out'],posix),/--dir в режиме Docker/);
+    const mcp=dockerPlan('mcp',[],{...posix,port:40123,env:{DASH_REVIEW_WORKTREE:'1'}});
+    for(const part of ['-p 127.0.0.1:40123:40123','-e DASH_REVIEW_PORT=40123','-e DASH_REVIEW_PROJECT=/repo','-e DASH_REVIEW_WORKTREE=1'])
+        assert.ok(mcp.join(' ').includes(part),part);
+    assert.throws(()=>dockerPlan('serve',[],posix),/порт/);
+    // Windows paths go to Docker as they are; no user mapping there.
+    const windows=dockerPlan('auto',['--file','src\\a.php','--markdown','docs\\task.md'],{cwd:'C:\\Users\\me\\shop',env:{},platform:'win32',data:'C:\\Users\\me\\.dash-review'});
+    assert.ok(windows.includes('C:\\Users\\me\\shop:/repo:ro'));
+    assert.ok(!windows.includes('--user'));
+    assert.deepEqual(windows.slice(windows.indexOf(image)+1),['auto','--file','src/a.php','--markdown','docs/task.md','--repo','/repo']);
+});
+
+test('the mcp command serves the bridge over stdio',async t=>{
+    const dir=sandbox(t);
+    const child=spawn(process.execPath,[cli,'mcp'],{cwd:dir,env:{...process.env,DASH_REVIEW_HOME:join(dir,'home')},stdio:['pipe','pipe','pipe']});
+    t.after(()=>child.kill());
+    const reply=new Promise((resolve,reject)=>{
+        let text='';
+        child.stdout.on('data',chunk=>{text+=chunk;if(text.includes('\n'))resolve(JSON.parse(text.split('\n')[0]))});
+        child.on('exit',code=>reject(Error('exited '+code)));
+    });
+    child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'t',version:'0'}}})+'\n');
+    const {result}=await reply;
+    assert.equal(result.serverInfo.name,'dash-review');
+    assert.equal(existsSync(join(dir,'home','sessions')),true);
+});

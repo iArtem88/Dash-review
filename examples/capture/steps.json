@@ -1,0 +1,13 @@
+[
+  {"action":"screenshot","at":0,"id":"search"},
+  {"action":"fill","id":"search","value":"4217"},
+  {"action":"wait","id":"cancel"},
+  {"action":"screenshot","at":0.23,"id":"cancel"},
+  {"action":"scroll","id":"handoff"},
+  {"action":"screenshot","at":0.45,"id":"handoff"},
+  {"action":"click","id":"handoff"},
+  {"action":"wait","id":"courier"},
+  {"action":"screenshot","at":0.62,"id":"courier"},
+  {"action":"wait","id":"closed"},
+  {"action":"screenshot","at":0.83,"id":"closed"}
+]

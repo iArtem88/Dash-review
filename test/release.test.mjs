@@ -1,0 +1,50 @@
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {mkdtempSync,readFileSync,rmSync,statSync,symlinkSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+test('release is reproducible from its own sources and rejects broken references or private inputs',t=>{
+    const temp=mkdtempSync(join(tmpdir(),'dash-review-package-'));
+    t.after(()=>rmSync(temp,{recursive:true,force:true}));
+    const project=fileURLToPath(new URL('../',import.meta.url));
+    const {version}=JSON.parse(readFileSync(join(project,'package.json')));
+    const name='dash-review-'+version;
+    const archive=join(temp,name+'.tar.gz');
+    const copy=join(temp,name);
+    const build=(cwd,...args)=>execFileSync(process.execPath,['scripts/release.mjs','--dir',temp,...args],
+        {cwd,stdio:'pipe',encoding:'utf8'}).trim();
+    const output=build(project);
+    const bytes=readFileSync(archive);
+    assert.equal(output,createHash('sha256').update(bytes).digest('hex')+'  '+archive);
+    execFileSync('/usr/bin/tar',['--no-same-owner','-xzf',archive,'-C',temp],{stdio:'pipe'});
+    const bom=JSON.parse(readFileSync(join(copy,'sbom.cdx.json')));
+    assert.equal(bom.bomFormat,'CycloneDX');
+    assert.equal(bom.metadata.component.version,version);
+    assert(!bom.metadata.timestamp&&!bom.serialNumber);
+    assert(bom.components.some(c=>c.name==='ajv'));
+    assert(!bom.components.some(c=>c.name==='playwright-core'));
+    for(const path of ['src/cli.mjs','bin/dash-review-claude'])assert.equal(statSync(join(copy,path)).mode&0o777,0o755);
+    const write=(file,body)=>writeFileSync(join(copy,file),body);
+    for(const path of ['.env','web/.env.js','src/dump.mjs','schema/token.json','docs/private.md'])
+        write(path,'keep-out');
+    assert.equal(build(copy),output);
+    symlinkSync('../README.md',join(copy,'src/alias.mjs'));
+    assert.throws(()=>build(copy),/без ссылок/);
+    rmSync(join(copy,'src/alias.mjs'));
+    const readme=readFileSync(join(copy,'README.md'),'utf8');
+    const append=text=>write('README.md',readme+'\n'+text+'\n');
+    append('[Missing](artifacts/library/index.html)');
+    assert.throws(()=>build(copy),/вне поставки/);
+    append('[Missing](#missing)');
+    assert.throws(()=>build(copy),/заголовок/);
+    append(['pass','word = "fixture"'].join(''));
+    assert.throws(()=>build(copy),/секрет/);
+    append('Updated');
+    assert.throws(()=>build(copy),/--replace/);
+    assert(readFileSync(archive).equals(bytes));
+    assert.notEqual(build(copy,'--replace'),output);
+});

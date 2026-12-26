@@ -1,0 +1,19 @@
+# The whole engine with Git, Python and, unless VOICE=0, the local voice. Built by `dash-review setup docker`.
+FROM node:22-bookworm-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git python3 python3-pip ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /opt/dash-review
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY src ./src
+COPY web ./web
+COPY schema ./schema
+COPY examples ./examples
+COPY integrations ./integrations
+ARG VOICE=1
+ENV DASH_REVIEW_VOICE_DIR=/opt/dash-review-voice
+RUN if [ "$VOICE" = "1" ]; then node src/cli.mjs setup voice && chmod -R a+rX /opt/dash-review-voice; fi
+ENV DASH_REVIEW_HOME=/data DASH_REVIEW_CONTAINER=1
+WORKDIR /work
+ENTRYPOINT ["node", "/opt/dash-review/src/cli.mjs"]
