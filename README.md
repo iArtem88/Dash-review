@@ -1,87 +1,87 @@
 # Dash Review
 
-[English](README.en.md) · Русский
+English · [Русский](README.ru.md)
 
-Вы отдали задачу ИИ-агенту. Dash Review показывает, **что было согласовано и что сделано на самом деле**: озвученный разбор задачи и кода в браузере, с вопросами к агенту прямо из строки кода и итогом по каждому критерию. Всё работает на вашей машине, код никуда не отправляется.
+You handed a task to an AI coding agent. Dash Review shows **what was agreed and what was actually done**: a narrated walkthrough of the task and the code in your browser, questions to the agent straight from a line of code, and a verdict for every criterion. Everything runs on your machine; your code is not sent anywhere.
 
-![Итог: статус каждого критерия](docs/images/summary.png)
+![Summary: the status of every criterion](docs/images/summary-en.png)
 
-## Попробовать за минуту
+## Try it in a minute
 
-Нужны Node.js 22 или новее и Git.
+You need Node.js 22 or newer and Git.
 
 ```bash
 npm install -g github:iArtem88/Dash-review
 dash-review demo
 ```
 
-Вторая команда собирает учебный разбор и открывает его в браузере: задача из трёх критериев, пять изменённых файлов, отчёт о тестах, в котором один тест не прошёл. Нажмите пробел, переключайте «Задача», «Результат» и «Итог» вверху.
+The second command builds a sample walkthrough and opens it in the browser: a task with three criteria, five changed files, and a test report in which one test fails. Press Space, switch between Task, Result and Summary at the top.
 
-![Результат: объяснение рядом с кодом](docs/images/result.png)
+![Result: the explanation next to the code](docs/images/result-en.png)
 
-## Подключить своего агента
+## Connect your agent
 
 ```bash
-dash-review setup claude     # или: dash-review setup codex
+dash-review setup claude     # or: dash-review setup codex
 ```
 
-Затем в Claude Code, в корне своего проекта:
+Then, in Claude Code, in the root of your project:
 
 ```text
-/dash-review Покажи задачу до начала разработки
-/dash-review Покажи задачу и результат. Жди вопросы
+/dash-review Show the task before development
+/dash-review Show the task and the result. Wait for questions
 ```
 
-Агент пришлёт локальную ссылку. В разборе можно слушать рассказ, смотреть код до, после и в сравнении, открывать другие файлы, щёлкнуть по номеру строки и задать вопрос — кнопка «Отправить агенту» передаст его в ваш диалог, ответ появится под вопросом. В Codex попросите словами: «Покажи задачу и результат через dash-review». Подходит любой агент, который умеет работать с серверами MCP: [как подключить](docs/claude-code.md).
+The agent replies with a local link. In the walkthrough you can listen to the narration, see the code before, after and compared, open other files, click a line number and ask a question — "Send to agent" passes it to your conversation and the answer appears under the question. In Codex, ask in words: "Show the task and the result with dash-review". Any agent that can use MCP servers will do: [how to connect](docs/claude-code.md).
 
-Без агента, из корня проекта — быстрая сводка последнего коммита:
+Without an agent, from the root of a project — a quick summary of the last commit:
 
 ```bash
 dash-review auto --open
 ```
 
-Подробности и остальные команды — в [быстром старте](docs/quickstart.md); `dash-review` без параметров подскажет, с чего начать, `dash-review doctor` — чего не хватает.
+`dash-review` without arguments says what to start with; `dash-review doctor` says what is missing.
 
-## Что вы получаете
+## What you get
 
-* **Задача.** Критерии, о которых договорились, с привязкой к местам в коде, где они будут решаться.
-* **Результат.** Главы с объяснением каждого решения рядом с кодом: до, после, сравнение. Автор — ваш агент; Dash Review проверяет, что названные файлы, строки и объявления существуют в указанных версиях.
-* **Итог.** По каждому критерию: подтверждено тестом, не проверено, сделано частично, расходится с задачей, проверка не прошла или не показано. Отдельно — изменения вне критериев и изменённые файлы, о которых разбор молчит. Статусы считает движок по [явным правилам](docs/evidence.md#итог-что-согласовано-и-что-сделано), без языковой модели.
-* **Вопросы.** Обсуждение привязано к строке и главе. Агент отвечает в том же окне.
-* **Голос.** Локальный синтез речи для русского, английского и украинского: `dash-review setup voice --lang ru|en|uk`. Без голоса остаются субтитры.
-* **Один файл.** Разбор — самодостаточный HTML: открывается двойным щелчком, без сервера и интернета. Библиотека разборов: `dash-review serve`.
+* **Task.** The agreed criteria, tied to the places in the code where they will be solved.
+* **Result.** Chapters that explain each decision next to the code: before, after, compared. The author is your agent; Dash Review checks that the named files, lines and declarations exist in the given revisions.
+* **Summary.** For every criterion: confirmed by a test, not verified, partly done, differs from the task, check failed, or not shown. Separately: changes outside the agreed criteria and changed files the walkthrough says nothing about. The statuses are computed by the engine from explicit rules, without a language model.
+* **Questions.** A discussion is tied to a line and a chapter. The agent answers in the same window.
+* **Voice.** Local speech synthesis for English, Russian and Ukrainian: `dash-review setup voice --lang en|ru|uk`. Without a voice there are captions.
+* **One file.** A walkthrough is a self-contained HTML file: it opens with a double click, with no server and no internet. The library of walkthroughs: `dash-review serve`.
 
-Интерфейс и сообщения — на английском, русском и украинском; язык выбирается сам и переключается в настройках.
+The interface and the messages are in English, Russian and Ukrainian; the language is chosen automatically and can be switched in the settings.
 
-## Запуск в Docker
+## Running in Docker
 
-Движок можно целиком держать в контейнере: проект подключается только для чтения, на машине остаются тонкая команда запуска и каталог данных.
+The whole engine can live in a container: the project is mounted read-only, and only a thin launcher and the data directory stay on the machine.
 
 ```bash
-dash-review setup docker        # один раз собирает образ и включает этот режим
-dash-review setup docker --off  # вернуть запуск без Docker
+dash-review setup docker        # downloads the engine image and turns this mode on
+dash-review setup docker --off  # back to running without Docker
 ```
 
-В Windows движок всегда работает так. [Запуск в Docker и подключение к своему Compose](docs/deployment.md).
+On Windows the engine always runs this way.
 
-## Что важно знать
+## Good to know
 
-* **Файл разбора содержит закрытые данные**: полный текст выбранных файлов и имена остальных. Не пересылайте его за пределы команды.
-* Файлы окружения и ключи не показываются; каждый отказ называет путь и причину. [Правила фильтров](docs/automatic.md#фильтры-файлов).
-* Dash Review не запускает ваш проект и тесты и не обращается к языковым моделям. Результаты тестов он берёт только из [переданного отчёта](docs/evidence.md) (JUnit от PHPUnit и Codeception или собственный JSON) и не подтверждает его подлинность.
-* Подсветка кода работает для PHP, JS/TS, Vue, Python, Go, Java, Rust, C/C++ и ещё трёх десятков языков, [поиск объявления по имени](docs/symbols.md) — для первых девяти; остальные файлы показываются текстом с номерами строк.
-* Сервис рассчитан на одного локального пользователя и слушает только этот компьютер.
+* **A walkthrough file contains private data**: the full text of the selected files and the names of the others. Do not send it outside your team.
+* Environment files and keys are never shown; every refusal names the path and the reason.
+* Dash Review does not run your project or its tests and does not call language models. Test results come only from a report you pass in (JUnit from PHPUnit and Codeception, or its own JSON); it does not vouch for the report's authenticity.
+* Code is highlighted for PHP, JS/TS, Vue, Python, Go, Java, Rust, C/C++ and about thirty more languages; a declaration can be found by name in the first nine; other files are shown as plain text with line numbers.
+* The service is meant for one local user and listens on this computer only.
 
-## Документация
+## Documentation
 
-[Быстрый старт](docs/quickstart.md) · [Памятка для агента](examples/agent.md) · [Автоматическая сводка и фильтры](docs/automatic.md) · [Проверки и итог](docs/evidence.md) · [Озвучка](docs/narration.md) · [Claude Code и другие агенты](docs/claude-code.md) · [Codex](examples/agent-integrations/codex.md) · [Docker](docs/deployment.md) · [Снимки интерфейса](docs/capture.md) · [Формат сценария](schema/dashboard-v1.json) · [История версий](CHANGELOG.md)
+The detailed documentation is in Russian: [quick start](docs/quickstart.md) · [guide for the agent](examples/agent.md) · [automatic summary and file filters](docs/automatic.md) · [checks and the summary rules](docs/evidence.md) · [narration](docs/narration.md) · [Claude Code and other agents](docs/claude-code.md) · [Codex](examples/agent-integrations/codex.md) · [Docker](docs/deployment.md) · [story format](schema/dashboard-v1.json) · [changelog](CHANGELOG.md)
 
-## Разработка
+## Development
 
 ```bash
 npm ci --ignore-scripts
 npm test
-npm run test:browser   # и test:library, test:capture, test:bridge, test:transport — нужен Google Chrome
+npm run test:browser   # and test:library, test:capture, test:bridge, test:transport — Google Chrome is required
 ```
 
-Исходники — в `src/`, `web/` и `schema/`. Лицензия — GPL-3.0. До версии 0.7.0 проект назывался DevReplay; старая команда и переменные `DEVREPLAY_*` продолжают работать.
+Sources are in `src/`, `web/` and `schema/`. Licence: GPL-3.0. Before 0.7.0 the project was called DevReplay; the old command and the `DEVREPLAY_*` variables still work.

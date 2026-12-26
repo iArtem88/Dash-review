@@ -99,6 +99,25 @@ export async function runInDocker(command, args, {capture = false} = {}) {
     return printed;
 }
 
+// The ready image published next to the source repository, for the same version and with the Russian voice inside.
+// Its address follows the repository named in package.json, so a fork pulls its own.
+const origin = /github\.com[/:]([^/]+)\/[^/]+?(?:\.git)?$/.exec(JSON.parse(readFileSync(nodePath.join(packageRoot,'package.json'),'utf8')).repository?.url ?? '');
+export const publishedImage = origin ? 'ghcr.io/' + origin[1].toLowerCase() + '/dash-review-engine:' + version : null;
+
+// Downloads the ready image and gives it the local name. Returns false when there is none to download:
+// the caller builds it on this machine instead.
+export function pullImage({log = console.log} = {}) {
+    if (spawnSync('docker', ['--version'], {timeout:15000}).error) throw Error(t('docker.missing'));
+    if (!publishedImage) return false;
+    log('$ docker pull ' + publishedImage);
+    const pulled = spawnSync('docker', ['pull', publishedImage], {stdio:['ignore','inherit','pipe'], timeout:1800000});
+    if (pulled.error || pulled.status !== 0) return false;
+    const tagged = spawnSync('docker', ['tag', publishedImage, image], {timeout:20000});
+    if (tagged.error || tagged.status !== 0) return false;
+    log(t('docker.built', {image, path: dataRoot()}));
+    return true;
+}
+
 export function buildImage({voice = true, log = console.log} = {}) {
     if (spawnSync('docker', ['--version'], {timeout:15000}).error) throw Error(t('docker.missing'));
     const args = ['build','-f',nodePath.join(packageRoot,'Dockerfile.engine'),'-t',image,'--build-arg','VOICE=' + (voice ? '1' : '0'),packageRoot];

@@ -166,11 +166,16 @@ async function voice(flags, log) {
 
 export async function setup(target, flags = {}, log = console.log) {
     if (target === 'docker') {
-        const {buildImage, image} = await import('./docker.mjs');
-        const {saveSettings} = await import('./docker.mjs');
+        const {buildImage, image, publishedImage, pullImage, saveSettings} = await import('./docker.mjs');
         if (flags.off) { saveSettings({engine: undefined}); return log(t('setup.dockerOff')); }
-        if (flags.print) return log('docker build -f ' + join(packageRoot, 'Dockerfile.engine') + ' -t ' + image + ' ' + packageRoot);
-        buildImage({voice: !flags['no-voice'], log});
+        // The ready image has the voice inside. Building here is the choice of --build and --no-voice, and the fallback.
+        const local = flags.build || flags['no-voice'] || !publishedImage;
+        const build = 'docker build -f ' + join(packageRoot, 'Dockerfile.engine') + ' -t ' + image + ' ' + packageRoot;
+        if (flags.print) return log(local ? build : 'docker pull ' + publishedImage + '\ndocker tag ' + publishedImage + ' ' + image + '\n# ' + build);
+        if (local || !pullImage({log})) {
+            if (!local) log(t('setup.dockerFallback'));
+            buildImage({voice: !flags['no-voice'], log});
+        }
         // From now on the engine commands on this machine run in the container.
         saveSettings({engine: 'docker'});
         return;

@@ -12,8 +12,8 @@ import {gzipSync} from 'node:zlib';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const fixed=[
-    'README.md','README.en.md','CHANGELOG.md','package.json','package-lock.json','.gitignore','.gitattributes','.dockerignore','Dockerfile','compose.yaml',
-    'Dockerfile.engine','Dockerfile.engine.dockerignore','examples/agent-integrations/codex.md','.github/workflows/ci.yml',
+    'README.md','README.ru.md','CHANGELOG.md','package.json','package-lock.json','.gitignore','.gitattributes','.dockerignore','Dockerfile','compose.yaml',
+    'Dockerfile.engine','Dockerfile.engine.dockerignore','examples/agent-integrations/codex.md','.github/workflows/ci.yml','.github/workflows/image.yml',
     'bin/dash-review-claude','scripts/release.mjs','src/vosk.py','src/junit.py','src/tts.py',
     'integrations/claude/.claude-plugin/plugin.json','integrations/claude/skills/demo/SKILL.md',
     'examples/agent.md','examples/dashboard/demo.mjs','examples/dashboard/story.json',
@@ -78,9 +78,7 @@ function collect(ref){
     for(const name of [...names].sort()){
         const bytes=from.read(name);
         if(bytes.length>2*MiB||(total+=bytes.length)>32*MiB)throw Error('Превышен размер исходников · '+name);
-        let text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
-        // Project status, history and research stay in the repository and are not shipped.
-        if(name==='README.md')text=text.replace(' [Что работает и что нет](docs/status.md) · [история версий](CHANGELOG.md) · [реестр исследования](RESEARCH_STATUS.md).','');
+        const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
         files.set(name,text);
     }
     // Screenshots for the README: PNG only, small, taken from the sample walkthrough. They are shipped as bytes.

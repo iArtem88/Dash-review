@@ -16,7 +16,7 @@ const library=join(dataRoot(),'library');
 // The command syntax is the same in every language. The prose around it comes from the catalogue.
 const help=()=>{
     const setup=[['setup claude|codex [--project PATH] [--print]','cli.helpAgent'],['setup voice [--lang en|ru|uk] [--print]','cli.helpVoice'],
-        ['setup docker [--no-voice] [--off]','cli.helpDocker'],['doctor','cli.helpDoctor'],['mcp','cli.helpMcp']];
+        ['setup docker [--build] [--no-voice] [--off]','cli.helpDocker'],['doctor','cli.helpDoctor'],['mcp','cli.helpMcp']];
     return `Dash Review · ${t('cli.helpTitle')}
 
   dash-review draft --repo PATH --file FILE [--file FILE] [--base HEAD~1] [--head HEAD|--worktree] [--title TITLE]
@@ -75,7 +75,7 @@ async function run(args) {
     }
     if(command==='setup'){
         const {values,positionals}=parseArgs({args,allowPositionals:true,
-            options:{print:{type:'boolean'},force:{type:'boolean'},project:{type:'string'},'no-voice':{type:'boolean'},off:{type:'boolean'}}});
+            options:{print:{type:'boolean'},force:{type:'boolean'},project:{type:'string'},'no-voice':{type:'boolean'},off:{type:'boolean'},build:{type:'boolean'}}});
         if(positionals.length!==1)throw Error(t('cli.setupTarget'));
         // With the engine in a container the voice is installed there: its files land in the mounted data directory.
         if(positionals[0]==='voice'&&!values.print&&wantsDocker('auto')){await runInDocker('setup',['voice']);return}

@@ -177,3 +177,24 @@ test('the mcp command serves the bridge over stdio',{skip:process.platform==='wi
     assert.equal(result.serverInfo.name,'dash-review');
     assert.equal(existsSync(join(dir,'home','sessions')),true);
 });
+
+test('setup docker downloads the published image, builds only on request or as a fallback, and remembers the mode',{skip:process.platform==='win32'},async t=>{
+    const {image,publishedImage,settings}=await import('../src/docker.mjs');
+    assert.match(publishedImage,/^ghcr\.io\/[a-z0-9-]+\/dash-review-engine:\d+\.\d+\.\d+$/);
+    const dir=sandbox(t),tools=fakeTools(dir,['docker']);
+    const env={...tools.env,DASH_REVIEW_HOME:join(dir,'home')};
+    const plan=run(['setup','docker','--print'],env);
+    assert.equal(plan.status,0,plan.stderr);
+    assert.deepEqual(plan.stdout.trim().split('\n').slice(0,2),['docker pull '+publishedImage,'docker tag '+publishedImage+' '+image]);
+    assert.deepEqual(tools.calls(),[]);
+    assert.equal(run(['setup','docker'],env).status,0);
+    assert.deepEqual(tools.calls().filter(call=>!call.includes('--version')),['docker pull '+publishedImage,'docker tag '+publishedImage+' '+image]);
+    assert.equal(settings({DASH_REVIEW_HOME:join(dir,'home')}).engine,'docker');
+    // Asked to build, or to leave the voice out, it never downloads.
+    assert.equal(run(['setup','docker','--build'],env).status,0);
+    assert.match(tools.calls().at(-1),/^docker build -f .*Dockerfile\.engine -t dash-review-engine:\S+ --build-arg VOICE=1 /);
+    assert.equal(run(['setup','docker','--no-voice'],env).status,0);
+    assert.match(tools.calls().at(-1),/--build-arg VOICE=0 /);
+    assert.equal(run(['setup','docker','--off'],env).status,0);
+    assert.equal(settings({DASH_REVIEW_HOME:join(dir,'home')}).engine,undefined);
+});
