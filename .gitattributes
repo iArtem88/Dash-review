@@ -1,0 +1,3 @@
+# The same line endings on every system: scripts and the agent skill are read as written.
+* text=auto eol=lf
+*.png binary

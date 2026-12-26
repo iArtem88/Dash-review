@@ -44,7 +44,7 @@ test('auto builds a task before work and a linked review from a local Markdown c
     assert.throws(()=>call('--dir','reports','--name','order'));
 });
 
-test('the CLI requires explicit worktree access and detects stale snapshots',t=>{
+test('the CLI requires explicit worktree access and detects stale snapshots',{skip:process.platform!=='linux'&&'the working copy is read on Linux only'},t=>{
     const repo=sampleRepo();
     const dir=mkdtempSync(join(tmpdir(),'dash-review-local-'));
     t.after(()=>{for(const root of [dir,repo])rmSync(root,{recursive:true,force:true})});
@@ -155,7 +155,8 @@ test('MCP reports skipped files and takes the override only from the host',async
     // The stdio server reads the list from its environment.
     const request=JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'dash_review_auto',arguments:{paths,base:'HEAD~2'}}})+'\n';
     const server=spawnSync(process.execPath,[fileURLToPath(new URL('../src/bridge.mjs',import.meta.url))],{input:request,encoding:'utf8',
-        env:{PATH:process.env.PATH,DASH_REVIEW_PROJECT:repo,DASH_REVIEW_SESSIONS:dir,DASH_REVIEW_ALLOW_SECRET_LIKE:['seed.php','secrets.json'].join(delimiter)}});
+        env:{PATH:process.env.PATH,DASH_REVIEW_LANG:process.env.DASH_REVIEW_LANG,DASH_REVIEW_HOME:process.env.DASH_REVIEW_HOME,DASH_REVIEW_PROJECT:repo,DASH_REVIEW_SESSIONS:dir,
+            DASH_REVIEW_ALLOW_SECRET_LIKE:['seed.php','secrets.json'].join(delimiter)}});
     const reply=JSON.parse(JSON.parse(server.stdout).result.content[0].text);
     assert.equal(reply.files,2);
     assert.deepEqual(reply.skipped.map(item=>item.path),['secrets.json']);

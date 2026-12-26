@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {parseStory,compileStory} from '../src/story.mjs';
 import {bindChecks,parseEvidence,readEvidence,summarizeChecks} from '../src/evidence.mjs';
 import {checksView,checkSummary} from '../web/checks.js';
+import {setLanguage} from '../web/i18n.js';
 import {sampleRepo} from '../examples/dashboard/demo.mjs';
 
 const file='Order.php',base='a'.repeat(40),head='b'.repeat(40);
@@ -46,7 +47,7 @@ test('project only requested evidence and never transfer a successful status to 
     const good=compile({...report,tests:[entry,other]});
     assert.equal(good.checks[0].origin,'imported');
     assert.equal(good.checks[0].applicability,'current');
-    assert.match(good.steps.result[0].caption,/тест прошёл/);
+    assert.match(good.steps.result[0].caption,/тест «[^»]+» прошёл/);
     assert.equal(good.id,compile(report).id);
     assert(!JSON.stringify(good).includes('UnrelatedInternalTest'));
     const cases=[
@@ -68,6 +69,8 @@ test('project only requested evidence and never transfer a successful status to 
         result:[{...chapter,check:undefined,text:'Текст'}]});
     assert.equal(author.checks[0].origin,'author');
     assert.equal(summarizeChecks(author.checks).imported,0);
+    // The viewer has its own language, English unless chosen.
+    setLanguage('ru');
     assert.match(checksView(author.checks,String),/Со слов автора/);
 });
 
@@ -127,7 +130,7 @@ test('a changed report invalidates assembled narration and only requests the cha
     const run=(command,...args)=>execFileSync(process.execPath,['src/narrate.mjs',command,input,
         '--media',dir,'--voice','Test','--evidence',path,...args],{encoding:'utf8',stdio:'pipe'});
     const [{file:name,text}]=JSON.parse(run('plan')).clips;
-    assert.match(text,/тест прошёл/);
+    assert.match(text,/тест «[^»]+» прошёл/);
     copyFileSync(process.env.DASH_REVIEW_TEST_WAV,join(dir,name));
     assert.throws(()=>run('assemble','--out',path,'--replace'),/отдельный/);
     assert.deepEqual(JSON.parse(readFileSync(path)),report);

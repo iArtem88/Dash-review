@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "lang": "ru",
   "project": "Parcel",
   "task": "WEB-42",
   "title": "Отмена заказа до отправки",

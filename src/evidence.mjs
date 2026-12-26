@@ -2,23 +2,24 @@ import {readFileSync} from 'node:fs';
 import Ajv from 'ajv';
 import {parseJson,readInput} from './input.mjs';
 import {checkSecrets} from './git.mjs';
+import {language,t} from './messages.mjs';
 
 const schema=JSON.parse(readFileSync(new URL('../schema/evidence-v1.json',import.meta.url)));
 const validate=new Ajv().compile(schema);
 const limit=2*1024*1024;
 
 export function parseEvidence(bytes) {
-    if(bytes.byteLength>limit)throw Error('Отчёт больше 2 МиБ');
+    if(bytes.byteLength>limit)throw Error(t('evidence.tooLarge'));
     const report=parseJson(bytes);
-    if(!validate(report))throw Error('Некорректный отчёт v1 · '+(validate.errors[0].instancePath || '/'));
+    if(!validate(report))throw Error(t('evidence.invalid',{path:validate.errors[0].instancePath || '/'}));
     const {observedAt,revision,run}=report;
     const time=new Date(observedAt);
     if(!Number.isFinite(time.valueOf()) || time.toISOString()!==observedAt.replace(/(T\d\d:\d\d:\d\d)Z$/,'$1.000Z'))
-        throw Error('Некорректная дата отчёта');
+        throw Error(t('evidence.date'));
     if(run)checkSecrets(run);
     const tests=new Map();
     for(const {id,scope,status} of report.tests){
-        if(tests.has(id))throw Error('Повторяющийся идентификатор теста');
+        if(tests.has(id))throw Error(t('evidence.duplicateTest'));
         checkSecrets(scope);
         checkSecrets(id);
         tests.set(id,{scope,status});
@@ -29,7 +30,7 @@ export function parseEvidence(bytes) {
 export function readEvidence(path) {
     if(path===undefined)return;
     let bytes;
-    try { bytes=readInput(path,limit,'Отчёт'); }
+    try { bytes=readInput(path,limit,t('label.report')); }
     catch(error) {
         if(error.code==='ENOENT')return;
         throw error;
@@ -37,13 +38,10 @@ export function readEvidence(path) {
     return parseEvidence(bytes);
 }
 
-const outcomes={
-    passed:'тест прошёл',failed:'тест не прошёл',skipped:'тест пропущен',error:'ошибка выполнения теста',
-    missing:'результат отсутствует',invalid:'в отчёте указан другой тест',stale:'отчёт относится к другой версии кода'
-};
-
-export function describeCheck(check) {
-    return 'Проверка «'+check.scope+'». '+(check.applicability==='current'?'По импортированному отчёту ':'Для выбранной версии ')+outcomes[check.status]+'.';
+// The sentence shown and spoken for a check. It is built from the report alone, one fixed sentence per status
+// (passed, failed, skipped, error, missing, invalid, stale), in the language of the walkthrough.
+export function describeCheck(check,lang=language()) {
+    return t('check.'+check.status,{scope:check.scope},lang);
 }
 
 // Only caller-selected test IDs and matching scopes may enter a review.
@@ -55,7 +53,7 @@ export function bindChecks(story,head,evidence) {
             return {...c,origin:'author',outcome:c.status,applicability:stale?'stale':'current',
                 status:stale?'stale':c.status};
         }
-        if(byId.has(c.ref))throw Error('Повторяющаяся ссылка на тест');
+        if(byId.has(c.ref))throw Error(t('evidence.duplicateRef'));
         checkSecrets(c.scope);
         const test=evidence?.tests.get(c.ref);
         const applicability=!test?'missing':test.scope!==c.scope?'invalid':evidence.revision===head?'current':'stale';
@@ -67,18 +65,18 @@ export function bindChecks(story,head,evidence) {
         byId.set(c.ref,check);
         return check;
     });
-    if(story.brief?.some(c=>c.check))throw Error('Глава проверки доступна только в результате');
+    if(story.brief?.some(c=>c.check))throw Error(t('evidence.checkInBrief'));
     if(!story.result?.some(c=>c.check))return {checks,script:story};
     const result=story.result.map((chapter,index)=>{
         if(!chapter.check)return chapter;
         const check=byId.get(chapter.check);
         if(!check){
             const refs=[...byId.keys()];
-            throw Error('result['+(index+1)+'] · check «'+chapter.check+'» не совпадает ни с одним ref в checks · '+(refs.length
-                ?'доступные ref: '+refs.slice(0,10).join(', ')+(refs.length>10?' и ещё '+(refs.length-10):'')
-                :story.checks?.length?'в checks нет записей с ref и scope':'массив checks пуст или отсутствует'));
+            const hint=refs.length?t(refs.length>10?'evidence.refsMore':'evidence.refs',{refs:refs.slice(0,10).join(', '),count:refs.length-10})
+                :t(story.checks?.length?'evidence.noRefs':'evidence.noChecks');
+            throw Error(t('evidence.unknownCheck',{index:index+1,check:chapter.check,hint}));
         }
-        const text=describeCheck(check);
+        const text=describeCheck(check,story.lang);
         return {...chapter,text,detail:text};
     });
     return {checks,script:{...story,result}};

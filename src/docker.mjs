@@ -4,20 +4,24 @@ import {spawn,spawnSync} from 'node:child_process';
 import {mkdirSync,readFileSync} from 'node:fs';
 import {createServer} from 'node:net';
 import nodePath from 'node:path';
-import {dataRoot,packageRoot} from './home.mjs';
+import {dataRoot,packageRoot,saveSettings,settings,version} from './home.mjs';
+import {language,t} from './messages.mjs';
+import {usualPort} from './server.mjs';
 
-export const version = JSON.parse(readFileSync(nodePath.join(packageRoot,'package.json'),'utf8')).version;
+export {version};
 export const image = 'dash-review-engine:' + version;
-const proxied = new Set(['draft','auto','validate','build','junit','usage','serve','mcp']);
+const proxied = new Set(['draft','auto','validate','build','junit','usage','serve','mcp','demo']);
 // Options whose value is a path the container has to see, and those that make no sense inside it.
 const pathOptions = new Set(['--markdown','--evidence','--usage']);
 const hostOnly = new Set(['--dir','--media','--piper','--vosk','--port']);
-const forwarded = ['DASH_REVIEW_WORKTREE','DASH_REVIEW_EVIDENCE'];
+const forwarded = ['DASH_REVIEW_WORKTREE','DASH_REVIEW_EVIDENCE','DASH_REVIEW_LANG'];
 
 export function wantsDocker(command, env = process.env, platform = process.platform) {
     if (!proxied.has(command) || env.DASH_REVIEW_CONTAINER === '1' || env.DASH_REVIEW_DOCKER === '0') return false;
-    return env.DASH_REVIEW_DOCKER === '1' || platform === 'win32';
+    return env.DASH_REVIEW_DOCKER === '1' || platform === 'win32' || settings(env).engine === 'docker';
 }
+
+export {settings, saveSettings};
 
 // The docker command line for one engine command. Pure: paths are only compared and rewritten here.
 export function dockerPlan(command, args, {cwd, env = process.env, platform = process.platform, data = dataRoot(env), port, user} = {}) {
@@ -30,12 +34,12 @@ export function dockerPlan(command, args, {cwd, env = process.env, platform = pr
     const rest = [];
     const local = value => {
         const relative = inside(cwd, path.resolve(cwd, value));
-        if (relative === null) throw Error('В режиме Docker путь должен лежать внутри текущего каталога: ' + value);
+        if (relative === null) throw Error(t('docker.pathOutside', {path: value}));
         return relative || '.';
     };
     for (let i = 0; i < args.length; i++) {
         const arg = args[i];
-        if (hostOnly.has(arg)) throw Error('Параметр ' + arg + ' в режиме Docker не используется: библиотека и голос находятся в каталоге данных');
+        if (hostOnly.has(arg)) throw Error(t('docker.hostOnly', {option: arg}));
         if (arg === '--repo') { repo = path.resolve(cwd, args[++i] ?? ''); rest.push('--repo', '/repo'); }
         else if (pathOptions.has(arg)) rest.push(arg, local(args[++i] ?? ''));
         else if (arg.startsWith('--')) rest.push(arg);
@@ -45,50 +49,61 @@ export function dockerPlan(command, args, {cwd, env = process.env, platform = pr
             ? arg : local(arg));
     }
     if (['draft','auto','validate','build'].includes(command) && !rest.includes('--repo')) rest.push('--repo', '/repo');
-    const run = ['run','--rm','-i','--init','--label','dash-review=1',
-        '-v', repo + ':/repo:ro', '-v', cwd + ':/work:ro', '-v', data + ':/data', '-w', '/work', '-e', 'HOME=/tmp',
+    // The sample walkthrough reads nothing of the user's, so no project is mounted for it.
+    const project = command === 'demo' ? ['-w', '/tmp'] : ['-v', repo + ':/repo:ro', '-v', cwd + ':/work:ro', '-w', '/work'];
+    const run = ['run','--rm','-i','--init','--label','dash-review=1', ...project, '-v', data + ':/data', '-e', 'HOME=/tmp',
         '-e', 'DASH_REVIEW_HOST_DATA=' + data];
     if (user) run.push('--user', user);
     for (const name of forwarded) if (env[name]) run.push('-e', name + '=' + env[name]);
     if (env.DASH_REVIEW_ALLOW_SECRET_LIKE) run.push('-e', 'DASH_REVIEW_ALLOW_SECRET_LIKE=' + env.DASH_REVIEW_ALLOW_SECRET_LIKE);
-    if (command === 'mcp') run.push('-e', 'DASH_REVIEW_PROJECT=/repo');
+    // The engine sees the project as /repo. The viewer needs the host's path for its "open in my editor" links.
+    if (command === 'mcp') run.push('-e', 'DASH_REVIEW_PROJECT=/repo', '-e', 'DASH_REVIEW_HOST_PROJECT=' + repo);
     if (command === 'mcp' || command === 'serve') {
-        if (!Number.isInteger(port)) throw Error('Нужен свободный порт');
+        if (!Number.isInteger(port)) throw Error(t('docker.port'));
         run.push('-p', '127.0.0.1:' + port + ':' + port, '-e', 'DASH_REVIEW_PORT=' + port);
     }
     return [...run, image, command, ...rest];
 }
 
-const freePort = () => new Promise((resolve, reject) => {
-    const probe = createServer().once('error', reject).listen(0, '127.0.0.1', () => {
+// The usual port first, so the viewer's settings in the browser survive between sessions; any free one otherwise.
+const probePort = wanted => new Promise((resolve, reject) => {
+    const probe = createServer().once('error', reject).listen(wanted, '127.0.0.1', () => {
         const {port} = probe.address();
         probe.close(() => resolve(port));
     });
 });
+const freePort = () => probePort(usualPort).catch(() => probePort(0));
 
 export function imageReady() {
     const result = spawnSync('docker', ['image','inspect','--format','{{.Id}}',image], {encoding:'utf8',timeout:20000});
     return !result.error && result.status === 0;
 }
 
-export async function runInDocker(command, args) {
-    if (spawnSync('docker', ['--version'], {timeout:15000}).error) throw Error('Нужен Docker. Установите Docker Desktop и повторите');
-    if (!imageReady()) throw Error('Образ ' + image + ' не собран. Выполните один раз: dash-review setup docker');
+// With `capture` the engine's standard output is passed on and also returned, so the caller can act on the printed path.
+export async function runInDocker(command, args, {capture = false} = {}) {
+    if (spawnSync('docker', ['--version'], {timeout:15000}).error) throw Error(t('docker.missing'));
+    if (!imageReady()) throw Error(t('docker.imageMissing', {image}));
     const data = dataRoot();
     mkdirSync(data, {recursive:true, mode:0o700});
     const port = ['mcp','serve'].includes(command) ? await freePort() : undefined;
     const user = process.platform === 'win32' ? undefined : process.getuid() + ':' + process.getgid();
-    const child = spawn('docker', dockerPlan(command, args, {cwd:process.cwd(), port, user, data}), {stdio:'inherit'});
+    // The container has no locale of its own: the language chosen on the host goes in explicitly.
+    const env = {...process.env, DASH_REVIEW_LANG:language()};
+    const child = spawn('docker', dockerPlan(command, args, {cwd:process.cwd(), env, port, user, data}),
+        {stdio:['inherit', capture ? 'pipe' : 'inherit', 'inherit']});
+    let printed = '';
+    child.stdout?.setEncoding('utf8').on('data', text => { printed += text; process.stdout.write(text); });
     for (const signal of ['SIGINT','SIGTERM']) process.on(signal, () => child.kill(signal));
     const code = await new Promise((resolve, reject) => child.on('error', reject).on('exit', resolve));
     process.exitCode = code ?? 1;
+    return printed;
 }
 
 export function buildImage({voice = true, log = console.log} = {}) {
-    if (spawnSync('docker', ['--version'], {timeout:15000}).error) throw Error('Нужен Docker. Установите Docker Desktop и повторите');
+    if (spawnSync('docker', ['--version'], {timeout:15000}).error) throw Error(t('docker.missing'));
     const args = ['build','-f',nodePath.join(packageRoot,'Dockerfile.engine'),'-t',image,'--build-arg','VOICE=' + (voice ? '1' : '0'),packageRoot];
     log('$ docker ' + args.join(' '));
     const result = spawnSync('docker', args, {stdio:'inherit', timeout:1800000});
-    if (result.error || result.status !== 0) throw Error('Образ не собран. Сообщение Docker выше');
-    log('\nГотово: ' + image + '. Команды dash-review в этом режиме работают через Docker, библиотека лежит в ' + dataRoot());
+    if (result.error || result.status !== 0) throw Error(t('docker.buildFailed'));
+    log(t('docker.built', {image, path: dataRoot()}));
 }

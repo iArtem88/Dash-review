@@ -2,7 +2,7 @@
   "name": "dash-review",
   "author": {"name":"Dash Review"},
   "description": "Интерактивный разбор задачи и результата в локальном браузере. Вопросы возвращаются в этот диалог.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "mcpServers": {
     "dash-review": {
       "command": "node",

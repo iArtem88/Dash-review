@@ -33,3 +33,15 @@ test('does not treat author text as a media reference',async()=>{
     const data={...story(undefined),voices:{},screens:{},steps:{brief:[],result:[{title:'{"$media":0}',text:'data:audio/wav;base64,'+'A'.repeat(10)}]}};
     assert.deepEqual(readSpec(await render(data)),JSON.parse(JSON.stringify(data)));
 });
+
+test('the header of the file carries three counters of the outcome for a list of walkthroughs',async()=>{
+    const index=html=>JSON.parse(Buffer.from(/<meta name="dash-review-index" content="([^"]+)">/.exec(html)[1],'base64').toString());
+    const plain={...story(undefined),voices:{},screens:{}};
+    // A task alone has no outcome: the header is the same as before.
+    assert.deepEqual(index(await render(plain)),{id:'a'.repeat(64),project:'P',title:'T',task:'',brief:0,result:1,worktree:false});
+    const counts={criteria:6,confirmed:1,failed:1,differs:1,partial:1,missing:1,unverified:1,outside:2,outsideFailed:1,unexplained:3};
+    const html=await render({...plain,outcome:{counts,criteria:[],outside:[],unexplained:{total:3,paths:[]}}});
+    assert.deepEqual(index(html).outcome,{confirmed:1,unverified:1,problems:5});
+    // The header stays within the part of the file the library reads.
+    assert.ok(html.indexOf('dash-review-index')<1024);
+});

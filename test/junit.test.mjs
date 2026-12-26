@@ -199,10 +199,10 @@ test('a hostile document is refused with the construct and its position, never w
         [Buffer.concat([Buffer.from(good),Buffer.alloc(2*1024*1024,' ')]),/JUnit · нужен обычный файл до 2048 КиБ/],
         [suite(item('private')+'<testcase/>'),/позиция 69 · у testcase нужен непустой атрибут name/]
     ]) assert.throws(()=>read(xml),error=>message.test(error.message) && !error.message.includes('private'));
-    // The parser keeps its own bound and does not rely on the caller.
+    // The parser keeps its own bound and does not rely on the caller. Its refusal is a code with parameters, in no language.
     const direct=spawnSync('/usr/bin/python3',['-I','-B','-S',fileURLToPath(new URL('../src/junit.py',import.meta.url))],
         {input:Buffer.alloc(2*1024*1024+1,' ')});
-    assert.deepEqual([direct.status,direct.stdout.toString(),direct.stderr.length],[2,'файл больше 2 МиБ',0]);
+    assert.deepEqual([direct.status,direct.stdout.toString(),direct.stderr.length],[2,'{"code":"size","limit":2}',0]);
 });
 
 // Trimmed to the shape PHPUnit 10.5 writes. The ids are the ones stories already reference.

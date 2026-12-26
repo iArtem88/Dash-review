@@ -2,9 +2,52 @@
 
 Поддерживаются готовые записи и локальный синтез. Без голоса остаются субтитры. Сценарий, профиль и файлы кеша могут содержать закрытые данные. Держите их вне общей библиотеки.
 
+## Голоса по языкам
+
+Команда `dash-review setup voice` ставит локальный голос одного языка. Язык задаёт `--lang en|ru|uk`, без него берётся язык движка. Команду можно выполнять несколько раз: библиотеки Piper (`piper-tts` 1.9.2, около 270 МБ) ставятся один раз и общие для всех голосов, каждый язык добавляет свою модель, около 60 МБ.
+
+```bash
+dash-review setup voice --lang ru
+dash-review setup voice --lang en
+dash-review setup voice --lang uk
+```
+
+| Язык | Голос | Модель | Лицензия данных по карточке модели |
+| --- | --- | --- | --- |
+| ru | `ru_RU-denis-medium` | 60,3 МиБ | CC0 |
+| en | `en_US-ljspeech-medium` | 60,6 МиБ | public domain |
+| uk | `uk_UA-lada-medium` | 60,3 МиБ | Apache 2.0, базовая модель — CC BY 4.0 |
+
+Голос читает только разбор на своём языке. Язык разбора — поле `lang` сценария, а без него язык движка. Если голоса для этого языка нет, `auto` и `build` собирают разбор с субтитрами и печатают команду установки, а инструменты агента возвращают её в поле `hint`. Чужим голосом разбор не озвучивается. Профиль, указанный явно через `--piper` или `DASH_REVIEW_PIPER`, остаётся решением оператора и используется для любого языка. `dash-review doctor` перечисляет установленные голоса.
+
+Файлы лежат в каталоге данных оператора, вне проектов:
+
+```text
+voice/libs            библиотеки Piper, общие
+voice/voice.json      русский голос и его модель
+voice/en/voice.json   английский голос и его модель
+voice/uk/voice.json   украинский голос и его модель
+```
+
+Русский голос остался на прежнем месте: установка, сделанная до появления языков, работает без изменений. Голос ищется сначала в каталоге из `DASH_REVIEW_VOICE_DIR`, если переменная задана, затем в `voice` каталога данных. Словарь произношения есть только у русского голоса: в нём русские написания английских сокращений. Числа и сокращения в остальном читает сам Piper по правилам языка модели.
+
+**Движок в Docker.** В образ встроен русский голос. Команда `dash-review setup voice --lang en` в этом режиме выполняется внутри контейнера: модель попадает в `voice/en` каталога данных на вашей машине и использует библиотеки образа. Для образа, собранного с `--no-voice`, библиотеки тоже ставятся в каталог данных. Профиль такого голоса ссылается на библиотеки контейнера. После возврата к работе без Docker выполните `setup voice` для этого языка ещё раз.
+
+### Лицензии голосов
+
+DOCUMENTED · проверено 26.12.2026 по карточкам моделей хранилища [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) в ревизии `6992629d6fdfcf57cbf19cae34e747a532a390f6`. Контрольные суммы моделей и настроек закреплены в `src/setup.mjs`: при замене файла в хранилище установка остановится.
+
+* **Русский.** [Карточка `denis`](https://huggingface.co/rhasspy/piper-voices/blob/6992629d6fdfcf57cbf19cae34e747a532a390f6/ru/ru_RU/denis/medium/MODEL_CARD): «Dataset · URL: https://github.com/OHF-Voice/voice-datasets · License: CC0», «Finetuned from the rdh base model (medium quality; nl_BE, one Flemish speaker, CC0)».
+* **Английский.** [Карточка `ljspeech`](https://huggingface.co/rhasspy/piper-voices/blob/6992629d6fdfcf57cbf19cae34e747a532a390f6/en/en_US/ljspeech/medium/MODEL_CARD): «Dataset · URL: https://keithito.com/LJ-Speech-Dataset/ · License: public domain», «Trained from scratch for 1000 epochs on medium quality settings using the LJ Speech dataset». На [странице набора](https://keithito.com/LJ-Speech-Dataset/): «This dataset is in the public domain in the US (and most likely other countries as well). There are no restrictions on its use.»
+* **Украинский.** [Карточка `lada`](https://huggingface.co/rhasspy/piper-voices/blob/6992629d6fdfcf57cbf19cae34e747a532a390f6/uk/uk_UA/lada/medium/MODEL_CARD): «Dataset · URL: https://huggingface.co/datasets/speech-uk/opentts-lada · Original: https://github.com/egorsmkv/ukrainian-tts-datasets/tree/main/lada · License: Apache 2.0», «Finetuned from the U.S. English hifi_tts_92 base model». [Карточка базовой модели](https://huggingface.co/rhasspy/piper-voices/blob/6992629d6fdfcf57cbf19cae34e747a532a390f6/en/en_US/hifi_tts_92/medium/MODEL_CARD): «License: CC BY 4.0 (Hi-Fi Multi-Speaker English TTS Dataset, NVIDIA Corporation)». Если распространяете записи этим голосом, укажите оба источника.
+
+Dash Review не включает веса в поставку: команда только скачивает их с адреса хранилища и сверяет контрольную сумму. Лицензия GPL-3.0 самой программы на голоса не распространяется и условиям этих наборов не противоречит. Карточки называют лицензию данных, на которых обучен голос. Отдельного текста лицензии на сами веса в них нет, метаданные хранилища указывают MIT. Голоса, чьи карточки запрещают коммерческое использование, не рассматривались: `en_US-ryan` и `en_US-hfc_female` (CC BY-NC-SA 4.0), `en_GB-alan` («All rights reserved … Not licensed for commercial use»).
+
+Разборчивость проверена обратным распознаванием речи, VERIFIED_BY_EXPERIMENT: восемь технических фраз, 94 слова на английском и 70 на украинском и русском, малые модели Vosk. Английский: 7 % ошибок в словах у `ljspeech` против 11 % у `joe` (CC0), поэтому выбран первый. Украинский `lada`: 37 %, русский `denis` на такой же проверке — 39 %, то есть новый голос распознаётся не хуже принятого. Человек новые голоса не прослушивал: оцените их сами.
+
 ## Локальный синтез
 
-На Linux доступен адаптер для отдельно установленного Piper. Проверены `/usr/bin/python3`, `piper-tts` версии 1.9.2 и одноголосая модель ONNX с фонемизацией espeak. Движок, его зависимости и веса не входят в поставку. Выбирайте голос, который разрешено использовать в вашем проекте. Загрузка библиотек и моделей при сборке не выполняется.
+Этот раздел — про свой голос вместо установленного. На Linux доступен адаптер для отдельно установленного Piper. Проверены `/usr/bin/python3`, `piper-tts` версии 1.9.2 и одноголосая модель ONNX с фонемизацией espeak. Движок, его зависимости и веса не входят в поставку. Выбирайте голос, который разрешено использовать в вашем проекте. Загрузка библиотек и моделей при сборке не выполняется.
 
 Подготовьте свой доверенный файл `voice.json`. Укажите каталог установки Python-пакетов с `piper_tts`, метаданными версии и зависимостями. Рядом с `voice.onnx` должен лежать файл `voice.onnx.json`. Пути разрешаются от каталога профиля.
 

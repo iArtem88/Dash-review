@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="icon" href="data:,">
-  <title>Библиотека · Dash Review</title>
+  <title>Library · Dash Review</title>
   <link rel="stylesheet" href="library.css">
   <script type="module" src="library.js"></script>
 </head>
@@ -15,45 +15,56 @@
         <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M9 8v16l11-8Z" fill="#0d2523"/><path d="m18 9 7 7-7 7" stroke="#0d2523" fill="none" stroke-width="2.4"/></svg>
         Dash Review
       </div>
-      <small id="origin">Локальная библиотека</small>
+      <div class="side">
+        <small id="origin">Local library</small>
+        <select id="language" aria-label="Interface language" data-t-aria="language">
+          <option value="en" lang="en" aria-label="English" title="English">Eng</option>
+          <option value="ru" lang="ru" aria-label="Русский" title="Русский">Рус</option>
+          <option value="uk" lang="uk" aria-label="Українська" title="Українська">Укр</option>
+        </select>
+      </div>
     </div>
   </header>
   <main class="wrap">
     <div class="heading">
-      <h1>Библиотека <span id="count"></span></h1>
-      <button id="refresh" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>Обновить
+      <h1 data-t="heading">Library <span id="count"></span></h1>
+      <button id="refresh" type="button" data-t="refresh">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>Refresh
       </button>
     </div>
-    <p id="notice" role="status">Читаем каталог…</p>
+    <p id="notice" role="status">Reading the library…</p>
     <div id="controls" hidden>
       <label class="search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-        <input id="search" type="search" autocomplete="off" placeholder="Название, задача или файл" aria-label="Поиск в библиотеке">
+        <input id="search" type="search" autocomplete="off" placeholder="Title, task or file" aria-label="Search the library" data-t-placeholder="search.hint" data-t-aria="search">
       </label>
-      <select id="project" aria-label="Проект"><option value="">Все проекты</option></select>
-      <select id="filter" aria-label="Фильтр">
-        <option value="all">Все разборы</option>
-        <option value="brief">С задачей</option>
-        <option value="result">С результатом</option>
-        <option value="worktree">Рабочая копия</option>
-        <option value="started">Начатые</option>
-        <option value="threads">С обсуждениями</option>
+      <select id="project" aria-label="Project" data-t-aria="project"><option value="">All projects</option></select>
+      <select id="filter" aria-label="Filter" data-t-aria="filter">
+        <option value="all" data-t="filter.all">All walkthroughs</option>
+        <option value="brief" data-t="filter.brief">With a task</option>
+        <option value="result" data-t="filter.result">With a result</option>
+        <option value="worktree" data-t="worktree">Working copy</option>
+        <option value="started" data-t="filter.started">Started</option>
+        <option value="threads" data-t="filter.threads">With discussions</option>
       </select>
     </div>
     <section id="empty" hidden>
       <svg class="folder" viewBox="0 0 72 60" aria-hidden="true"><path d="M6 15V9a4 4 0 0 1 4-4h17l8 8h27a4 4 0 0 1 4 4v28" /><path d="M7 20h58a3 3 0 0 1 3 3l-4 26a5 5 0 0 1-5 4H13a5 5 0 0 1-5-4L4 23a3 3 0 0 1 3-3Z"/><path d="M32 29v15l12-7.5Z"/></svg>
-      <h2>В библиотеке пока нет разборов</h2>
-      <p>Готовые HTML-файлы Dash Review появятся здесь, когда вы добавите их в каталог библиотеки.</p>
-      <p>Пока вкладка открыта, список обновляется автоматически.</p>
+      <h2 data-t="empty.title">The library has no walkthroughs yet</h2>
+      <p data-t="empty.text">Finished Dash Review HTML files appear here once you add them to the library folder.</p>
+      <p data-t="empty.auto">The list refreshes by itself while this tab is open.</p>
     </section>
     <section id="none" hidden>
-      <h2>Совпадений нет</h2>
-      <button id="reset">Сбросить поиск и фильтры</button>
+      <h2 data-t="none.title">No matches</h2>
+      <button id="reset" data-t="none.reset">Reset search and filters</button>
     </section>
-    <ul id="entries" aria-label="Разборы"></ul>
-    <button id="more" hidden>Показать ещё</button>
-    <noscript>Для работы с библиотекой включите JavaScript в браузере.</noscript>
+    <ul id="entries" aria-label="Walkthroughs" data-t-aria="entries"></ul>
+    <button id="more" hidden data-t="more">Show more</button>
+    <noscript>
+      <p lang="en">Turn on JavaScript in the browser to use the library.</p>
+      <p lang="ru">Для работы с библиотекой включите JavaScript в браузере.</p>
+      <p lang="uk">Щоб працювати з бібліотекою, увімкніть JavaScript у браузері.</p>
+    </noscript>
   </main>
 </body>
 </html>

@@ -50,6 +50,10 @@ try{
     assert.equal(direct.missingClips,2);
     assert.equal(statSync(direct.plan).mode&0o777,0o600);
     assert.equal(JSON.parse(readFileSync(direct.plan)).voice,'Fixture');
+    // The reply carries the summary for the chat: honest for a walkthrough nobody authored.
+    assert.equal(direct.outcome.unverified,1);
+    assert.match(direct.summary,/^1 критерий: 1 не проверено · 1 изменённый файл не объяснён\n1\. .*Проверить src\/orders\.js — Не проверено\nСобрано без автора/);
+    assert.equal(direct.summary.split('\n').length,3);
     const story=JSON.parse(readFileSync(input));
     story.result[0].criterion=null;
     assert((await send('tools/call',{name:'dash_review_publish',arguments:{story,repo:'/tmp'}})).isError);
@@ -78,12 +82,17 @@ try{
         }
         console.log('MCP · cached clips for both phases · OK');
     }
-    const {url,head}=await call('publish',{story});
+    const {url,head,summary,outcome}=await call('publish',{story});
+    assert.equal(summary,'2 критерия: 1 не показано в результате, 1 не проверено · 1 глава вне согласованных критериев\n'+
+        '1. '+story.brief[0].title+' — Не показано в результате\n2. '+story.brief[1].title+' — Не проверено');
+    assert.deepEqual([outcome.criteria,outcome.missing,outcome.unverified,outcome.outside,outcome.unexplained],[2,1,1,1,0]);
     assert.equal(new URL(url).hostname,'127.0.0.1');
     const origin=new URL(url).origin;
     const attempts=[];
     browser=await chromium.launch({channel:'chrome',chromiumSandbox:true,args:['--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']});
     const page=await browser.newPage({viewport:{width:1366,height:768}});
+    // The Russian texts below are asserted as before: the viewer has chosen Russian in the settings.
+    await page.addInitScript(()=>{try{localStorage.setItem('dash-review2.lang','"ru"')}catch{}});
     page.setDefaultTimeout(6000);
     page.on('pageerror',e=>{console.error(e.message);attempts.push(e.name)});
     await page.route('**/*',route=>{
@@ -105,6 +114,18 @@ try{
     assert.equal(snapshot.head,local.head);
     await page.goto(snapshot.url);
     await page.waitForSelector('#taskId:has-text("Рабочая копия")');
+    // The session tells its own pages where the project is: once an editor is chosen, the link points into that folder.
+    await click('#settings');
+    await page.waitForFunction(folder=>document.querySelector('#editorRoot').value===folder,repo);
+    assert.equal(await page.locator('#editorRoot').getAttribute('readonly'),'');
+    await page.selectOption('#editorChoice','vscode');
+    await click('#back');
+    assert.equal(await page.locator('#editorLink').getAttribute('href'),'vscode://file'+repo.split('/').map(encodeURIComponent).join('/')+'/src/orders.js:2');
+    // Anything that is not a page of this origin gets the list of walkthroughs without the folder, and the file never holds it.
+    const listing=await fetch(new URL('index.json',snapshot.url));
+    assert.equal(listing.status,200);
+    assert.equal(listing.headers.get('x-dashreview-project'),null);
+    assert(!readFileSync(snapshot.html,'utf8').includes(repo));
     await click('#ask');
     await ask('Что в рабочей копии?');await click('[data-dispatch="0"]');
     const question=await call('next',{seconds:4});
@@ -122,6 +143,7 @@ try{
     await click('#toAgent');
     assert((await page.inputValue('#question')).includes('Ревизия — '+local.base));
     await click('#cancelDraft');
+    assert.equal(await page.locator('[data-dispatch="0"]').textContent(),'Отправить агенту');
     await click('[data-dispatch="0"]');
     const prior=await call('next',{seconds:4});
     assert.equal(prior.version,'before');

@@ -5,6 +5,7 @@ import { lstat, open, readdir, readFile, realpath } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { t } from './messages.mjs';
 
 const headers = {
   'Cache-Control': 'no-store',
@@ -32,12 +33,16 @@ async function metadata(path,info) {
     // The second name is the one files carried before the product was renamed.
     const encoded=/<meta name="(?:dash-review|devreplay)-index" content="([a-zA-Z0-9+/=]+)">/.exec(header.toString('latin1',0,bytesRead))?.[1];
     if(!encoded)return;
-    const {id,project,title,task,brief,result,worktree}=JSON.parse(Buffer.from(encoded,'base64').toString('utf8'));
+    const {id,project,title,task,brief,result,worktree,outcome}=JSON.parse(Buffer.from(encoded,'base64').toString('utf8'));
     if(typeof id!=='string'||!/^[0-9a-f]{64}$/.test(id) ||
         ![project,title,task].every(v=>typeof v==='string'&&v.length>0&&v.length<=300) ||
         ![brief,result].every(v=>Number.isInteger(v)&&v>=0&&v<=100) ||
         !brief&&!result || typeof worktree!=='boolean')return;
-    return {id,project,title,task,brief,result,worktree};
+    // Three counters of the Summary. Files built before it have none, and anything else is left out.
+    const counters=['confirmed','problems','unverified'];
+    const counted=outcome&&typeof outcome==='object'&&counters.every(key=>Number.isInteger(outcome[key])&&outcome[key]>=0&&outcome[key]<=1000);
+    return {id,project,title,task,brief,result,worktree,
+        ...(counted&&{outcome:Object.fromEntries(counters.map(key=>[key,outcome[key]]))})};
   } finally {
     await file.close();
   }
@@ -136,6 +141,11 @@ async function respond(req, res, dir, root, speech) {
       res.setHeader('X-DashReview-Library','1');
       if(speech.enabled)res.setHeader('X-DashReview-Dictation','vosk');
       if(speech.questions)res.setHeader('X-DashReview-Agent','mcp');
+      // The folder of the reviewed project is a private path. It is told only to a request the browser itself
+      // marked as coming from a page of this origin. `allowed` has already refused every other origin, and a page
+      // of another origin could not read the reply anyway: no header of this server permits it.
+      if(speech.project&&req.headers['sec-fetch-site']==='same-origin')
+        res.setHeader('X-DashReview-Project',encodeURIComponent(speech.project));
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       return res.end(JSON.stringify(entries));
     }
@@ -159,20 +169,32 @@ async function respond(req, res, dir, root, speech) {
   }
 }
 
-export async function serve({ dir, port = 0, host = '127.0.0.1', transcribe, questions }) {
+// A folder name that can be told to the viewer: absolute, on this machine or on the host of the container,
+// short enough for a header and free of control characters.
+const projectPath = value => typeof value === 'string' && value.length <= 1000 && !/[\p{Cc}]/u.test(value) &&
+  /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(value) ? value : undefined;
+
+// `project` is the folder of the project the walkthroughs of `dir` were built from, when all of them come from one:
+// an agent session knows it, a library does not.
+// The browser keeps the viewer's settings (language, hints, editor) per address. A usual port keeps them between
+// sessions; when it is taken, any free port is used and only those settings start afresh. The secret path stays random.
+export const usualPort = 47610;
+
+export async function serve({ dir, port = 0, usual = false, host = '127.0.0.1', transcribe, questions, project }) {
   if (host !== '127.0.0.1' && !(host === '0.0.0.0' && process.env.DASH_REVIEW_CONTAINER === '1')) {
-    throw new Error('Для локального запуска укажите HOST=127.0.0.1');
+    throw new Error(t('server.host'));
   }
-  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Недопустимый порт');
-  if (!dir || !constants.O_NOFOLLOW || !constants.O_DIRECTORY) throw new Error('Нужен локальный каталог POSIX');
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(t('server.port'));
+  if (!dir || !constants.O_NOFOLLOW || !constants.O_DIRECTORY) throw new Error(t('server.posix'));
   const path = resolve(dir);
-  if (await realpath(path) !== path) throw new Error('Укажите каталог без символических ссылок');
+  if (await realpath(path) !== path) throw new Error(t('server.directory'));
   const folder = await open(path, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
   // Pin the library on Linux even when the original path is renamed.
   const library = process.platform === 'linux' ? `/proc/self/fd/${folder.fd}` : path;
   let root;
   const speech={enabled:host==='127.0.0.1' && typeof transcribe==='function',busy:false,transcribe,
-    questions:host==='127.0.0.1'||process.env.DASH_REVIEW_CONTAINER==='1'?questions:undefined};
+    questions:host==='127.0.0.1'||process.env.DASH_REVIEW_CONTAINER==='1'?questions:undefined,
+    project:projectPath(project)};
   const server = createServer({ requestTimeout: 10000, headersTimeout: 5000 }, (req, res) => {
     for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
     respond(req, res, library, root, speech).catch(() => {
@@ -182,7 +204,13 @@ export async function serve({ dir, port = 0, host = '127.0.0.1', transcribe, que
   });
   try {
     await readdir(library);
-    await once(server.listen(port, host), 'listening');
+    if (usual && port === 0) {
+      try { await once(server.listen(usualPort, host), 'listening'); }
+      catch (error) {
+        if (error.code !== 'EADDRINUSE' && error.code !== 'EACCES') throw error;
+        await once(server.listen(0, host), 'listening');
+      }
+    } else await once(server.listen(port, host), 'listening');
   } catch (error) {
     await folder.close();
     throw error;
@@ -197,7 +225,7 @@ if (import.meta.filename === process.argv[1]) {
     const { url } = await serve({ dir: process.argv[2], port: Number(process.env.PORT ?? 0), host: process.env.HOST });
     console.log(url);
   } catch (error) {
-    console.error('Не удалось открыть библиотеку. Проверьте путь, права, HOST и PORT.', error.code ?? '');
+    console.error(t('server.failed'), error.code ?? '');
     process.exitCode = 1;
   }
 }

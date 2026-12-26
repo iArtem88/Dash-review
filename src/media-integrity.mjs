@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {crc32,inflateSync} from 'node:zlib';
+import {t} from './messages.mjs';
 
 export function trackFingerprint(label,phase,texts,ends,bytes) {
     const fields = JSON.stringify(['Dash Review track v1',label,phase,texts,ends]);
@@ -8,7 +9,7 @@ export function trackFingerprint(label,phase,texts,ends,bytes) {
 
 export function waveInfo(bytes,where,clip=false) {
     const check = ok => {
-        if (!ok) throw Error(where + ' · нужен целый RIFF WAV PCM' + (clip ? ' 16 бит' : '') + ', моно или стерео');
+        if (!ok) throw Error(t(clip ? 'media.wav16' : 'media.wav',{where}));
     };
     const tag = pos => bytes.toString('latin1',pos,pos+4);
     check(bytes.length>=44 && tag(0)==='RIFF' && tag(8)==='WAVE' && bytes.readUInt32LE(4)===bytes.length-8);
@@ -41,7 +42,7 @@ const mpeg2 = [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160];
 
 // Walk Layer III frames instead of inferring duration from bitrate or trusting an ID3 tag.
 function mp3Duration(bytes,where) {
-    const check = ok => { if (!ok) throw Error(where+' · повреждённый или неподдерживаемый MP3'); };
+    const check = ok => { if (!ok) throw Error(t('media.mp3',{where})); };
     const tag = (pos,n=3) => bytes.toString('latin1',pos,pos+n);
     let pos=0, end=bytes.length;
     if (tag(0)==='ID3') {
@@ -102,7 +103,7 @@ export function audioType(bytes,ends,where) {
     } else duration = mp3Duration(bytes,where);
     const declared = ends.at(-1);
     if (duration>900 || Math.abs(duration-declared)>0.3 || (ends.length>1 && ends.at(-2)>=duration)) {
-        throw Error(where+' · длительность записи не совпадает с границами глав или превышает 15 минут');
+        throw Error(t('media.duration',{where}));
     }
     return wav ? 'audio/wav' : 'audio/mpeg';
 }
@@ -111,7 +112,7 @@ const passes = [[0,0,8,8],[4,0,8,8],[0,4,4,8],[2,0,4,4],[0,2,2,4],[1,0,2,2],[0,1
 const depths = new Map([[0,[1,2,4,8,16]],[2,[8,16]],[3,[1,2,4,8]],[4,[8,16]],[6,[8,16]]]);
 
 export function pngSize(bytes,where) {
-    const check = ok => { if (!ok) throw Error(where+' · повреждённый или неподдерживаемый PNG'); };
+    const check = ok => { if (!ok) throw Error(t('media.png',{where})); };
     check(bytes.toString('hex',0,8)==='89504e470d0a1a0a');
     let width,height,depth,color,interlaced,palette=false,closed=false,ended=false;
     const data = [];
@@ -167,7 +168,7 @@ export function pngSize(bytes,where) {
     const stream = Buffer.concat(data);
     let image;
     try { image=inflateSync(stream,{maxOutputLength:length,info:true}); }
-    catch { throw Error(where+' · повреждённый поток PNG'); }
+    catch { throw Error(t('media.pngStream',{where})); }
     check(image.buffer.length===length && image.engine.bytesWritten===stream.length);
     let offset=0;
     for (const [rows,stride] of scans) {

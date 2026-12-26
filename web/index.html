@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head>
+<html lang="en"><head>
 <meta charset="utf-8"><meta name="dash-review-index" content="@@summary@@">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@hash@@'; style-src 'unsafe-inline'; media-src data:; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
@@ -8,105 +8,108 @@
 <svg id="symbols" aria-hidden="true" width="0" height="0"></svg>
 <div id="app">
  <aside id="rail">
-  <button id="brand" title="Развернуть меню"><svg viewBox="0 0 32 32" style="width:29px;height:29px;stroke:none"><rect width="32" height="32" rx="9" fill="var(--accent)"/><path d="M9 8v16l11-8Z" fill="var(--ink)"/><path d="m18 9 7 7-7 7" stroke="var(--ink)" stroke-width="2.4"/></svg><strong>Dash Review</strong></button>
-  <button id="home" title="Текущий разбор" class="on" data-i="screen"><b>Разбор</b></button>
-  <button id="history" title="История" data-i="history"><b>История</b></button>
-  <button id="stats" title="Статистика" data-i="chart"><b>Статистика</b></button>
+  <button id="brand" title="Expand menu"><svg viewBox="0 0 32 32" style="width:29px;height:29px;stroke:none"><rect width="32" height="32" rx="9" fill="var(--accent)"/><path d="M9 8v16l11-8Z" fill="var(--ink)"/><path d="m18 9 7 7-7 7" stroke="var(--ink)" stroke-width="2.4"/></svg><strong>Dash Review</strong></button>
+  <button id="home" title="Current walkthrough" data-t-title="nav.home.title" class="on" data-i="screen"><b data-t="nav.home">Walkthrough</b></button>
+  <button id="history" title="History" data-t-title="nav.history" data-i="history"><b data-t="nav.history">History</b></button>
+  <button id="stats" title="Statistics" data-t-title="nav.stats" data-i="chart"><b data-t="nav.stats">Statistics</b></button>
   <section id="historyList" hidden></section>
   <div class="spacer"></div>
-  <button id="settings" title="Настройки" data-i="gear"><b>Настройки</b></button>
-  <button id="expand" title="Свернуть или развернуть меню" data-i="left"><b>Свернуть</b></button>
+  <button id="help" title="Help and shortcuts (?)" data-t-title="nav.help.title" data-i="ask"><b data-t="nav.help">Help</b></button>
+  <button id="settings" title="Settings" data-t-title="nav.settings" data-i="gear"><b data-t="nav.settings">Settings</b></button>
+  <button id="expand" title="Collapse or expand the menu" data-t-title="rail.toggle" data-i="left"><b data-t="rail.fold">Collapse</b></button>
  </aside>
  <section id="pages" hidden>
-  <div class="pageHead"><button id="back" data-i="return">К разбору</button><span>Dash Review</span></div>
+  <div class="pageHead"><button id="back" data-i="return" data-t="nav.back">Back to the walkthrough</button><span>Dash Review</span></div>
   <div id="pageBody"></div>
  </section>
  <div id="workspace">
   <header>
    <div class="project"><span id="logo">D</span><div><div class="projectline"><strong></strong><span class="dim">/</span><button id="taskId"></button></div><h1></h1></div></div>
-   <div id="phase" class="seg"><button id="brief" data-i="checklist">Задача</button><button id="result" data-i="check">Результат</button></div>
+   <div id="phase" class="seg"><button id="brief" data-i="checklist" data-t="phase.brief">Task</button><button id="result" data-i="check" data-t="phase.result">Result</button><button id="summary" data-i="sum" data-t="summary.title" hidden>Summary</button></div>
    <div class="meta">
-    <button id="verified" data-i="check">Проверки</button>
-    <button id="ask" data-i="chat" title="Обсудить текущий момент (Q)"><span>Обсудить</span></button>
-    <button id="full" title="На весь экран" data-i="full"></button>
+    <button id="verified"></button>
+    <button id="ask" data-i="chat" title="Discuss this moment (Q)" data-t-title="discuss.title"><span data-t="discuss">Discuss</span></button>
+    <button id="full" title="Full screen" data-t-title="fullscreen" data-i="full"></button>
    </div>
   </header>
+  <div id="notice" role="status" hidden></div>
+  <section id="summaryView" aria-label="Summary" data-t-aria="summary.title" hidden></section>
   <main>
    <section id="project" class="pane">
-    <div class="paneTitle"><span id="projectName">Проводник</span><button id="fold" data-i="fold" title="Свернуть каталоги"></button><button id="closeTree" data-i="left" title="Скрыть файлы"></button></div>
-    <div class="seg" id="scope"><button id="all">Весь проект</button><button id="changed">Изменения <span></span></button></div>
-    <label class="search" data-i="search"><input id="query" type="search" placeholder="Найти файл" aria-label="Найти файл"></label>
+    <div class="paneTitle"><span id="projectName" data-t="explorer.title">Explorer</span><button id="fold" data-i="fold" title="Collapse folders" data-t-title="explorer.fold"></button><button id="closeTree" data-i="left" title="Hide files" data-t-title="explorer.hide"></button></div>
+    <div class="seg" id="scope"><button id="all" data-t="scope.all">All files</button><button id="changed" data-t="scope.changed">Changes <span></span></button></div>
+    <label class="search" data-i="search"><input id="query" type="search" placeholder="Find a file" aria-label="Find a file" data-t-placeholder="explorer.find" data-t-aria="explorer.find"></label>
     <div id="tree"></div>
     <div id="fileInfo"></div>
    </section>
    <section id="requirements" class="pane">
-    <div class="paneTitle">Критерии <button id="closeCriteria" data-i="left" title="Скрыть критерии"></button></div>
-    <div class="reqIntro"><button id="sources" data-i="checklist">Источник критериев</button><span></span></div>
+    <div class="paneTitle" data-t="criteria.title">Criteria <button id="closeCriteria" data-i="left" title="Hide criteria" data-t-title="criteria.hide"></button></div>
+    <div class="reqIntro"><button id="sources" data-i="checklist" data-t="criteria.source">Source of the criteria</button><span></span></div>
     <div id="cards"></div>
    </section>
    <article>
     <div id="tabline">
-     <button id="treeToggle" title="Файлы" data-i="folder"></button>
-     <button id="criteriaToggle" title="Критерии" data-i="checklist"></button>
+     <button id="treeToggle" title="Files" data-t-title="tabs.files" data-i="folder"></button>
+     <button id="criteriaToggle" title="Criteria" data-t-title="criteria.title" data-i="checklist"></button>
      <div id="tabs"></div>
-     <button id="chapterToggle" title="Главы" data-i="right"></button>
+     <button id="chapterToggle" title="Chapters" data-t-title="chapters.title" data-i="right"></button>
     </div>
     <div id="meaning"></div>
     <div class="toolbar">
-     <div id="crumbs"></div>
-     <div id="codeTools" hidden><span id="range"></span><select id="width" title="Объём кода" aria-label="Объём кода"></select></div><div class="seg" id="modes"><button data-version="before">До</button><button data-version="after">После</button><button data-version="diff">Сравнение</button></div>
+     <div id="crumbs"></div><a id="editorLink" hidden data-i="external"><span></span></a>
+     <div id="codeTools" hidden><span id="range"></span><select id="width" title="How much code to show" aria-label="How much code to show" data-t-title="code.amount" data-t-aria="code.amount"></select></div><div class="seg" id="modes"><button data-version="before" data-t="version.before">Before</button><button data-version="after" data-t="version.after">After</button><button data-version="diff" data-t="version.diff">Compare</button></div>
     </div>
-    <div id="basis" hidden>Исходная ревизия · задача</div>
+    <div id="basis" hidden data-t="version.basis">Base revision · task</div>
     <div id="surface">
-     <div id="stage" tabindex="0" aria-label="Просмотр. Нажмите для паузы, вращайте колесо для масштаба и перетащите для осмотра.">
+     <div id="stage" tabindex="0" aria-label="Viewer. Click to pause, scroll to zoom, drag to look around." data-t-aria="stage.aria">
       <div id="plane">
-       <img id="shot" draggable="false" alt="Снимок интерфейса"><span id="pointer"><svg viewBox="0 0 28 28"><path d="M3 2 23 14 13 15 8 24Z"/></svg></span>
+       <img id="shot" draggable="false" alt="Screenshot of the interface" data-t-alt="stage.alt"><span id="pointer"><svg viewBox="0 0 28 28"><path d="M3 2 23 14 13 15 8 24Z"/></svg></span>
       </div>
      </div>
      <div id="sourcePanel" hidden><button id="above" hidden></button><div id="editor" hidden></div><button id="below" hidden></button></div>
-     <div id="zoom" class="float"><button id="camera" data-i="target" title="Следовать за курсором">Камера</button><i></i><button id="out" data-i="minus" title="Уменьшить"></button><button id="pct" title="Масштаб 100%"></button><button id="in" data-i="plus" title="Увеличить"></button><button id="fit" data-i="fit" title="Вписать целиком"></button></div>
+     <div id="zoom" class="float"><button id="camera" data-i="target" title="Follow the cursor" data-t-title="camera.title" data-t="camera">Camera</button><i></i><button id="out" data-i="minus" title="Zoom out" data-t-title="zoom.out"></button><button id="pct" title="Zoom to 100%" data-t-title="zoom.reset"></button><button id="in" data-i="plus" title="Zoom in" data-t-title="zoom.in"></button><button id="fit" data-i="fit" title="Fit to view" data-t-title="zoom.fit"></button></div>
      <div id="sourceTag"></div>
-     <button id="resume" hidden class="float" data-i="return">К показу</button>
+     <button id="resume" hidden class="float" data-i="return" data-t="resume">Back to the walkthrough</button>
     </div>
     <div id="caption"><span data-i="wave"></span><span id="subtitle"></span></div>
    </article>
    <section id="chapters" class="pane">
-    <div class="paneTitle">Главы <small id="position"></small><button id="closeChapters" data-i="right" title="Скрыть главы"></button></div>
+    <div class="paneTitle" data-t="chapters.title">Chapters <small id="position"></small><button id="closeChapters" data-i="right" title="Hide chapters" data-t-title="chapters.hide"></button></div>
     <div id="chapterList"></div>
     <div id="detail"></div>
    </section>
    <aside id="discussion" hidden>
-    <div class="discussionHead"><button id="threads" data-i="history" title="Все ветки"></button><strong id="threadTitle">Обсуждение</strong><button id="newThread" data-i="plus" title="Новая ветка"></button><button id="quit" data-i="close" title="Вернуться к моменту паузы"></button></div>
+    <div class="discussionHead"><button id="threads" data-i="history" title="All threads" data-t-title="discussion.all"></button><strong id="threadTitle">Discussion</strong><button id="newThread" data-i="plus" title="New thread" data-t-title="discussion.new"></button><button id="quit" data-i="close" title="Return to where you paused" data-t-title="discussion.quit"></button></div>
     <div id="threadPicker" hidden></div>
     <div id="discussionBody">
-     <button id="anchor" title="Перейти к моменту обсуждения"></button>
+     <button id="anchor" title="Go to the moment under discussion" data-t-title="discussion.anchor"></button>
      <div id="messages"></div>
      <div id="branchTools">
-      <button id="toAgent">Для агента</button><button id="addReply">Вставить ответ</button><button id="decide">Итог</button>
+      <button id="toAgent" data-t="discussion.export">For the agent</button><button id="addReply" data-t="discussion.paste">Paste a reply</button><button id="decide" data-t="discussion.outcome">Outcome</button>
      </div>
      <form id="compose">
-      <label id="draftTitle" for="question">Вопрос или идея</label>
-      <textarea id="question" rows="3" maxlength="6000" placeholder="Например, откуда появилось это правило?"></textarea>
-      <div class="sendLine"><button id="dictate" type="button" data-i="mic" title="Диктовать локально"></button><button type="button" id="cancelDraft" hidden>Отмена</button><button id="send" type="submit">Добавить</button></div>
+      <label id="draftTitle" for="question">Question or idea</label>
+      <textarea id="question" rows="3" maxlength="6000" placeholder="For example, where does this rule come from?"></textarea>
+      <div class="sendLine"><button id="dictate" type="button" data-i="mic" title="Dictate on this device" data-t-title="discussion.dictate"></button><button type="button" id="cancelDraft" hidden data-t="cancel">Cancel</button><button id="send" type="submit">Add</button></div>
      </form>
      <div id="micInfo" role="status"></div>
     </div>
-    <button id="continue" data-i="play">К показу и продолжить</button>
+    <button id="continue" data-i="play" data-t="resume.play">Back to the walkthrough and play</button>
    </aside>
   </main>
   <footer>
-   <div id="buttons"><button id="prev" data-i="prev" title="Предыдущая глава"></button><button id="play" title="Воспроизвести"></button><button id="next" data-i="next" title="Следующая глава"></button><button id="replay" data-i="history" title="Повторить главу"></button></div>
+   <div id="buttons"><button id="prev" data-i="prev" title="Previous chapter" data-t-title="play.prev"></button><button id="play" title="Play"></button><button id="next" data-i="next" title="Next chapter" data-t-title="play.next"></button><button id="replay" data-i="history" title="Replay chapter" data-t-title="play.replay"></button></div>
    <span id="time">0:00</span>
-   <div id="track"><canvas></canvas><div id="markers"></div><input id="seek" aria-label="Перемотка" type="range" min="0" step=".005" value="0"><div id="pins"></div></div><span id="end"></span>
+   <div id="track"><canvas></canvas><div id="markers"></div><input id="seek" aria-label="Seek" data-t-aria="play.seek" type="range" min="0" step=".005" value="0"><div id="pins"></div></div><span id="end"></span>
    <div id="options">
-    <button id="speaker" title="Голос и воспроизведение" data-i="mic"><span></span></button>
-    <select id="speed" aria-label="Скорость"><option value=".75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
-    <button id="cc" title="Субтитры" class="on">CC</button><button id="mute" title="Звук"></button><input id="volume" type="range" min="0" max="1" value="1" step=".02" aria-label="Громкость">
+    <button id="speaker" title="Voice and playback" data-t-title="play.voice" data-i="mic"><span></span></button>
+    <select id="speed" aria-label="Speed" data-t-aria="play.speed"><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+    <button id="cc" title="Captions" data-t-title="play.captions" class="on">CC</button><button id="mute" title="Sound" data-t-title="play.sound"></button><input id="volume" type="range" min="0" max="1" value="1" step=".02" aria-label="Volume" data-t-aria="play.volume">
    </div>
   </footer>
  </div>
 </div>
-<dialog id="dialog"><div class="dialogTitle"><h2 id="dtitle"></h2><button title="Закрыть" id="dismiss" data-i="close"></button></div><div id="content"></div></dialog>
+<dialog id="dialog"><div class="dialogTitle"><h2 id="dtitle"></h2><button title="Close" data-t-title="close" id="dismiss" data-i="close"></button></div><div id="content"></div></dialog>
 <audio id="voice"></audio><audio id="sample"></audio>
 @@media@@<script id="data" type="application/octet-stream">@@spec@@</script><template id="licenses"><pre>@@notices@@</pre></template><script>@@script@@</script>
 </body></html>

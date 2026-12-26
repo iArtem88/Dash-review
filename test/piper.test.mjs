@@ -79,7 +79,7 @@ test('the output cannot overwrite the voice profile or model configuration',t=>{
     }
 });
 
-test('untrusted input cannot select Piper, failed synthesis never publishes a partial batch',async t=>{
+test('untrusted input cannot select Piper, failed synthesis never publishes a partial batch',{skip:process.platform!=='linux'&&'the working copy is read on Linux only'},async t=>{
     const {path,dir,config,model,profile,save}=fixture(t);
     const api=createBridge({repo:dir,dir});
     const result=await api.handle({id:1,jsonrpc:'2.0',method:'tools/call',

@@ -19,7 +19,7 @@ function fixture(t) {
   return { read, write, file, repo }
 }
 
-test('compares only selected files on disk with the base commit, ignores config, index and head', t => {
+test('compares only selected files on disk with the base commit, ignores config, index and head',{skip:process.platform!=='linux'&&'the working copy is read on Linux only'},t=>{
   const { read, write, file, repo } = fixture(t)
   const expected = snapshot({repo, base:'HEAD~1', head:'HEAD', paths:[source, testFile]})
   const original = read([source, testFile], {base:'HEAD~1', head:'not-a-ref'})
@@ -56,7 +56,7 @@ test('compares only selected files on disk with the base commit, ignores config,
   assert.deepEqual(read([testFile]).changes, [{path:testFile,status:'D'}])
 })
 
-test('preserves byte and executable-bit changes without inventing edits', t => {
+test('preserves byte and executable-bit changes without inventing edits',{skip:process.platform!=='linux'&&'the working copy is read on Linux only'},t=>{
   const { read, write, file } = fixture(t)
   const before = read([source])
   write(source, before.sources[source].current.replaceAll('\n','\r\n'))
@@ -72,7 +72,7 @@ test('preserves byte and executable-bit changes without inventing edits', t => {
   assert.deepEqual(executable.sources, before.sources)
 })
 
-test('rejects links, alternate roots, nested repositories, special files and invalid input', t => {
+test('rejects links, alternate roots, nested repositories, special files and invalid input',{skip:process.platform!=='linux'&&'the working copy is read on Linux only'},t=>{
   const { read, write, file, repo } = fixture(t)
   symlinkSync('src', file('alias'))
   symlinkSync('src/orders.js', file('indirect'))

@@ -59,7 +59,7 @@ test('a resolver indexes both versions and keeps syntax errors local to the inpu
     assert.throws(()=>line('<?php'),/не найдено/);
     assert.throws(()=>line(old+'\nclass Invalid {'),/Синтаксическая/);
     assert.equal(line(old),2);
-    assert.throws(()=>resolve({path:'a.py',text:old,symbol:'item'}),/типа файла/);
+    assert.throws(()=>resolve({path:'a.rb',text:old,symbol:'item'}),/типа файла/);
     assert.throws(()=>line(null),/Проверьте/);
 });
 
@@ -317,7 +317,7 @@ test('listDeclarations returns exactly the names that resolve, with a source tha
         'const cost = (n: number) => n * 2;\nfunction local() { function inner() {} }\ntry {} catch (error: unknown) {}\n'),['cost']);
     assert.deepEqual(changed('Cart.vue','<template><p/></template>\n<script setup lang="ts">\nconst add = () => 1\n</script>\n',
         '<template><b/></template>\n\n<script setup lang="ts">\nconst add = () => 1\nfunction clear() {}\n</script>\n'),['clear']);
-    assert.throws(()=>listDeclarations({path:'a.py',text:''}),/типа файла/);
+    assert.throws(()=>listDeclarations({path:'a.rb',text:''}),/типа файла/);
     assert.throws(()=>listDeclarations({path:'a.php',text:'<?php\n$rule = Rule::array();\nclass Invalid {'}),/Синтаксическая/);
     assert.throws(()=>listDeclarations({path:'a.php'}),/Проверьте/);
 });

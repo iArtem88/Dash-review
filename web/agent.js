@@ -1,19 +1,15 @@
+import {t} from './i18n.js';
+
 // A user gesture is required to submit. Reloading only reads existing receipts.
 const options={mode:'same-origin',credentials:'omit',redirect:'error',cache:'no-store'};
-const states={
-    sending:'Отправляем вопрос…',
-    queued:'В очереди. Попросите агента забрать вопросы, если он сейчас не ждёт их.',
-    received:'Агент получил вопрос',
-    offline:'Связь прервалась. Можно проверить доставку ещё раз.',
-    rejected:'Вопрос отклонён. Проверьте текст и привязку к строке.'
-};
+const states=['sending','queued','received','offline','rejected'];
 const isTicket=id=>typeof id==='string' && /^[a-f0-9-]{36}$/.test(id);
 export function agentActions(question,i){
     const state=question.delivery;
     if(state==='answered')return '';
-    const status=Object.hasOwn(states,state)?'<small role="status">'+states[state]+'</small>':'';
+    const status=states.includes(state)?'<small role="status">'+t('agent.'+state)+'</small>':'';
     const button=(!state||state==='offline')?'<button type="button" data-dispatch="'+i+'">'+
-        (state?'Повторить доставку':'Отправить агенту')+'</button>':'';
+        t(state?'agent.retry':'agent.send')+'</button>':'';
     return '<div class="agentActions">'+status+button+'</div>';
 }
 

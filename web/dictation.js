@@ -1,11 +1,10 @@
-const language = 'ru-RU';
-const unavailable = 'Локальная диктовка на русском недоступна. Введите вопрос вручную.';
-const noSpeech = 'Речь не распознана. Повторите вопрос или введите его вручную.';
+import {t,speechLanguage} from './i18n.js';
+
 const errors = {
-    'not-allowed': 'Нет доступа к микрофону. Проверьте разрешения или введите вопрос вручную.',
-    'audio-capture': 'Микрофон недоступен. Введите вопрос вручную.',
-    'no-speech': noSpeech,
-    'aborted': 'Диктовка остановлена.',
+    'not-allowed': 'dictation.denied',
+    'audio-capture': 'dictation.noMic',
+    'no-speech': 'dictation.noSpeech',
+    'aborted': 'dictation.stopped',
 };
 
 // One question per click. Never install a pack or switch to remote recognition.
@@ -15,6 +14,9 @@ export async function dictate(onText, onState) {
     let finished = false;
     let stopping = false;
     let received = false;
+    // Questions are dictated in the interface language.
+    const language = speechLanguage();
+    const unavailable = t('dictation.unavailable');
 
     function finish(message) {
         if (!finished) {
@@ -41,12 +43,12 @@ export async function dictate(onText, onState) {
         recognition.interimResults = false;
         const status = await Recognition.available({langs: [language], processLocally: true});
         if (status === 'downloadable' || status === 'downloading') {
-            return finish('Локальный пакет русского языка пока недоступен. Введите вопрос вручную.');
+            return finish(t('dictation.noPack'));
         }
         if (status !== 'available' || recognition.processLocally !== true) return finish(unavailable);
 
         recognition.onstart = () => {
-            if (!finished && !stopping) onState('Говорите. Распознавание идёт на устройстве.', true);
+            if (!finished && !stopping) onState(t('dictation.listening'), true);
         };
         recognition.onresult = event => {
             if (finished || received) return;
@@ -57,12 +59,12 @@ export async function dictate(onText, onState) {
                 onText(text);
             }
         };
-        recognition.onerror = event => finish(errors[event.error] ?? unavailable);
-        recognition.onend = () => finish(received ? 'Проверьте текст вопроса.' : noSpeech);
-        onState('Запуск микрофона…', true);
+        recognition.onerror = event => finish(Object.hasOwn(errors, event.error) ? t(errors[event.error]) : unavailable);
+        recognition.onend = () => finish(t(received ? 'dictation.check' : 'dictation.noSpeech'));
+        onState(t('dictation.starting'), true);
         recognition.start();
         return stop;
     } catch (error) {
-        return finish(error?.name === 'NotAllowedError' ? errors['not-allowed'] : unavailable);
+        return finish(error?.name === 'NotAllowedError' ? t('dictation.denied') : unavailable);
     }
 }

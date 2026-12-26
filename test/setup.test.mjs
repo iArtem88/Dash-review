@@ -1,9 +1,11 @@
+// CI runs this file on its own on Windows, without the npm script: take the Russian default here as well.
+import './setup-env.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn,spawnSync} from 'node:child_process';
 import {chmodSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {delimiter,join} from 'node:path';
+import {delimiter,join,resolve} from 'node:path';
 import {dataRoot,installedVoice,packageRoot} from '../src/home.mjs';
 import {doctor,personalSkill} from '../src/setup.mjs';
 
@@ -17,9 +19,14 @@ const sandbox=t=>{
 const fakeTools=(dir,names)=>{
     const bin=join(dir,'bin'),log=join(dir,'calls.log');
     mkdirSync(bin);
+    // On Windows a command is a .cmd file; the recording itself is done by Node on every system.
+    writeFileSync(join(bin,'record.mjs'),'import {appendFileSync} from "node:fs";\nappendFileSync('+JSON.stringify(log)+',process.argv.slice(2).join(" ")+"\\n");\n');
     for(const name of names){
-        writeFileSync(join(bin,name),'#!/bin/sh\nprintf \'%s\\n\' "'+name+' $*" >> "'+log+'"\n');
-        chmodSync(join(bin,name),0o755);
+        if(process.platform==='win32')writeFileSync(join(bin,name+'.cmd'),'@"'+process.execPath+'" "%~dp0record.mjs" '+name+' %*\r\n');
+        else{
+            writeFileSync(join(bin,name),'#!/bin/sh\nexec "'+process.execPath+'" "'+join(bin,'record.mjs')+'" '+name+' "$@"\n');
+            chmodSync(join(bin,name),0o755);
+        }
     }
     return {env:{...process.env,PATH:bin+delimiter+process.env.PATH},calls:()=>existsSync(log)?readFileSync(log,'utf8').trim().split('\n'):[]};
 };
@@ -29,10 +36,11 @@ test('keeps data in the checkout for development and honours DASH_REVIEW_HOME',t
     const dir=sandbox(t);
     assert.equal(dataRoot({DASH_REVIEW_HOME:dir}),dir);
     assert.equal(dataRoot({}),join(packageRoot,existsSync(join(packageRoot,'.git'))?'artifacts':''));
-    assert.equal(installedVoice({DASH_REVIEW_HOME:dir}),null);
+    assert.equal(installedVoice('ru',{DASH_REVIEW_HOME:dir}),null);
     mkdirSync(join(dir,'voice'));
     writeFileSync(join(dir,'voice','voice.json'),'{}');
-    assert.deepEqual(installedVoice({DASH_REVIEW_HOME:dir}),{profile:join(dir,'voice','voice.json'),media:join(dir,'media')});
+    // The voice of an installation made before there were several languages is the Russian one. See voice.test.mjs.
+    assert.deepEqual(installedVoice('ru',{DASH_REVIEW_HOME:dir}),{profile:join(dir,'voice','voice.json'),media:join(dir,'media')});
 });
 
 test('connects Claude Code: user-scope server with absolute paths and a personal skill',t=>{
@@ -89,11 +97,11 @@ test('prints the plan without touching anything and explains a missing agent',t=
 });
 
 test('doctor reports the required parts',async()=>{
-    const {ok,lines}=await doctor({DASH_REVIEW_HOME:'/nonexistent/dash-review-home'});
+    const {ok,lines}=await doctor({DASH_REVIEW_HOME:'/nonexistent/dash-review-home'},'linux');
     assert.equal(typeof ok,'boolean');
     assert.ok(lines.some(line=>line.includes('Node.js '+process.versions.node)));
     assert.ok(lines.some(line=>line.includes('dash-review setup voice')));
-    assert.ok(lines.at(-1).endsWith('/nonexistent/dash-review-home'));
+    assert.ok(lines.at(-1).endsWith(resolve('/nonexistent/dash-review-home')));
     // On Windows the engine runs in the container, so Docker and the image are what is required.
     const windows=await doctor({DASH_REVIEW_HOME:'/nonexistent/dash-review-home'},'win32');
     assert.ok(windows.lines[0].includes('движок работает в Docker'));
@@ -101,13 +109,23 @@ test('doctor reports the required parts',async()=>{
 });
 
 test('plans the container run: read-only project, data on the host, loopback port, paths inside the current directory',async()=>{
-    const {dockerPlan,wantsDocker,image}=await import('../src/docker.mjs');
-    assert.equal(wantsDocker('auto',{},'linux'),false);
-    assert.equal(wantsDocker('auto',{},'win32'),true);
-    assert.equal(wantsDocker('auto',{DASH_REVIEW_DOCKER:'1'},'linux'),true);
-    assert.equal(wantsDocker('auto',{DASH_REVIEW_DOCKER:'0'},'win32'),false);
-    assert.equal(wantsDocker('auto',{DASH_REVIEW_CONTAINER:'1',DASH_REVIEW_DOCKER:'1'},'linux'),false);
-    assert.equal(wantsDocker('setup',{},'win32'),false);
+    const {dockerPlan,saveSettings,wantsDocker,image}=await import('../src/docker.mjs');
+    const home=mkdtempSync(join(tmpdir(),'dash-review-settings-')),own={DASH_REVIEW_HOME:home};
+    try{
+        assert.equal(wantsDocker('auto',own,'linux'),false);
+        assert.equal(wantsDocker('auto',own,'win32'),true);
+        assert.equal(wantsDocker('auto',{...own,DASH_REVIEW_DOCKER:'1'},'linux'),true);
+        assert.equal(wantsDocker('auto',{...own,DASH_REVIEW_DOCKER:'0'},'win32'),false);
+        assert.equal(wantsDocker('auto',{...own,DASH_REVIEW_CONTAINER:'1',DASH_REVIEW_DOCKER:'1'},'linux'),false);
+        assert.equal(wantsDocker('setup',own,'win32'),false);
+        // `setup docker` remembers the choice in the data directory; the variable still overrides it.
+        saveSettings({engine:'docker'},own);
+        assert.equal(wantsDocker('auto',own,'linux'),true);
+        assert.equal(wantsDocker('demo',own,'linux'),true);
+        assert.equal(wantsDocker('auto',{...own,DASH_REVIEW_DOCKER:'0'},'linux'),false);
+        saveSettings({engine:undefined},own);
+        assert.equal(wantsDocker('auto',own,'linux'),false);
+    }finally{rmSync(home,{recursive:true,force:true})}
     const posix={cwd:'/srv/dev/shop',env:{},platform:'linux',data:'/srv/dev/.dash-review',user:'1000:1000'};
     const auto=dockerPlan('auto',['--file','src/a.php','--markdown','docs/task.md','--task','T-1'],posix);
     assert.deepEqual(auto.slice(0,4),['run','--rm','-i','--init']);
@@ -125,7 +143,18 @@ test('plans the container run: read-only project, data on the host, loopback por
     const mcp=dockerPlan('mcp',[],{...posix,port:40123,env:{DASH_REVIEW_WORKTREE:'1'}});
     for(const part of ['-p 127.0.0.1:40123:40123','-e DASH_REVIEW_PORT=40123','-e DASH_REVIEW_PROJECT=/repo','-e DASH_REVIEW_WORKTREE=1'])
         assert.ok(mcp.join(' ').includes(part),part);
+    // The bridge sees the project as /repo. The host's path goes in next to it for the viewer's "open in my editor" links.
+    assert.ok(mcp.includes('DASH_REVIEW_HOST_PROJECT=/srv/dev/shop'));
+    assert.ok(dockerPlan('mcp',[],{...posix,port:40123,env:{DASH_REVIEW_PROJECT:'../My Api'}}).includes('DASH_REVIEW_HOST_PROJECT=/srv/dev/My Api'));
+    assert.ok(dockerPlan('mcp',[],{cwd:'C:\\Users\\me\\shop',env:{},platform:'win32',data:'C:\\Users\\me\\.dash-review',port:40123})
+        .includes('DASH_REVIEW_HOST_PROJECT=C:\\Users\\me\\shop'));
+    // Only the bridge serves a viewer that knows its project. The other commands do not get the path.
+    assert.ok(!auto.join(' ').includes('DASH_REVIEW_HOST_PROJECT'));
     assert.throws(()=>dockerPlan('serve',[],posix),/порт/);
+    // The sample walkthrough needs the data directory only: no project is mounted.
+    const demo=dockerPlan('demo',['--no-open'],posix);
+    assert.ok(!demo.join(' ').includes('/repo')&&!demo.join(' ').includes('/work'));
+    assert.deepEqual(demo.slice(demo.indexOf(image)),[image,'demo','--no-open']);
     // Windows paths go to Docker as they are; no user mapping there.
     const windows=dockerPlan('auto',['--file','src\\a.php','--markdown','docs\\task.md'],{cwd:'C:\\Users\\me\\shop',env:{},platform:'win32',data:'C:\\Users\\me\\.dash-review'});
     assert.ok(windows.includes('C:\\Users\\me\\shop:/repo:ro'));
@@ -133,9 +162,10 @@ test('plans the container run: read-only project, data on the host, loopback por
     assert.deepEqual(windows.slice(windows.indexOf(image)+1),['auto','--file','src/a.php','--markdown','docs/task.md','--repo','/repo']);
 });
 
-test('the mcp command serves the bridge over stdio',async t=>{
+// On Windows the bridge always runs in the container, so there is nothing to start on the host.
+test('the mcp command serves the bridge over stdio',{skip:process.platform==='win32'},async t=>{
     const dir=sandbox(t);
-    const child=spawn(process.execPath,[cli,'mcp'],{cwd:dir,env:{...process.env,DASH_REVIEW_HOME:join(dir,'home')},stdio:['pipe','pipe','pipe']});
+    const child=spawn(process.execPath,[cli,'mcp'],{cwd:dir,env:{...process.env,DASH_REVIEW_HOME:join(dir,'home'),DASH_REVIEW_DOCKER:'0'},stdio:['pipe','pipe','pipe']});
     t.after(()=>child.kill());
     const reply=new Promise((resolve,reject)=>{
         let text='';

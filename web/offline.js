@@ -1,3 +1,5 @@
+import {t} from './i18n.js';
+
 const RATE = 16000;
 const LIMIT = 25;
 const PCM = 'audio/pcm; rate=16000; channels=1; format=s16le';
@@ -29,11 +31,11 @@ export async function offlineDictate(onText, onState) {
     if (busy) return null;
     if (location.protocol !== 'http:' || location.hostname !== '127.0.0.1'
         || !/^\/[a-f0-9]{48}\/[^/]+\.html$/.test(location.pathname)) {
-        onState('Откройте страницу по ссылке из локального сервера.', false);
+        onState(t('offline.openLocal'), false);
         return null;
     }
     if (!navigator.userActivation?.isActive || document.hidden) {
-        onState('Нажмите кнопку микрофона для записи.', false);
+        onState(t('offline.press'), false);
         return null;
     }
     busy = true;
@@ -57,7 +59,7 @@ export async function offlineDictate(onText, onState) {
         if (document.hidden) {
             release();
             busy = false;
-            onState('Запись отменена.', false);
+            onState(t('offline.cancelled'), false);
             return null;
         }
         recorder = new MediaRecorder(stream, {mimeType: 'audio/webm;codecs=opus'});
@@ -66,13 +68,13 @@ export async function offlineDictate(onText, onState) {
         recorder.onstop = async () => {
             release();
             try {
-                if (cancelled) return onState('Запись отменена.', false);
-                onState('Распознаю на этом компьютере…', false);
+                if (cancelled) return onState(t('offline.cancelled'), false);
+                onState(t('offline.working'), false);
                 const text = await recognize(blob);
                 if (text) onText(text);
-                onState(text ? 'Проверьте вопрос перед отправкой.' : 'Речь не распознана. Попробуйте ещё раз.', false);
+                onState(t(text ? 'offline.check' : 'offline.noSpeech'), false);
             } catch {
-                onState('Не удалось распознать речь. Проверьте локальный сервер.', false);
+                onState(t('offline.failed'), false);
             } finally {
                 blob = null;
                 busy = false;
@@ -82,14 +84,12 @@ export async function offlineDictate(onText, onState) {
         timer = setTimeout(stop, LIMIT * 1000);
         document.addEventListener('visibilitychange', hide);
         window.addEventListener('pagehide', hide);
-        onState('Говорите до 25 секунд. Нажмите ещё раз, чтобы закончить.', true);
+        onState(t('offline.speak', {seconds: LIMIT}), true);
         return stop;
     } catch (err) {
         release();
         busy = false;
-        onState(err.name === 'NotAllowedError'
-            ? 'Разрешите доступ к микрофону в настройках сайта.'
-            : 'Микрофон недоступен. Введите вопрос с клавиатуры.', false);
+        onState(t(err.name === 'NotAllowedError' ? 'offline.allow' : 'offline.noMic'), false);
         return null;
     }
 }

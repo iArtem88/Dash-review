@@ -65,6 +65,42 @@ test('extracts task criteria, links explicit paths independently of order and ke
     assert.equal(only.result[0].criterion, undefined);
 });
 
+test('takes an ordinary list right below a heading as criteria and leaves every other list in the description', t => {
+    const {generate} = fixture(t);
+    const brief = lines => generate({markdown:lines.join('\n')}).brief.map(chapter => chapter.text);
+    // Dashes, stars, pluses and numbers, with blank lines between the heading and the items.
+    const story = generate({markdown:['# Отмена заказа','Сохранить совместимость.','','## Критерии','',
+        '- Обновить src/orders.js.','* Добавить примеры в \x60test/orders.test.js\x60.','','1. Не менять статусы доставки','2) Описать правило',
+        '  - вложенное уточнение','+ Ещё один пункт'].join('\n')});
+    assert.deepEqual(story.brief.map(chapter => chapter.text), ['Обновить src/orders.js.','Добавить примеры в test/orders.test.js.',
+        'Не менять статусы доставки','Описать правило','Ещё один пункт']);
+    // The marker of the list never reaches a title, and the links to files work as they do for checkbox items.
+    assert.deepEqual(story.brief.map(chapter => chapter.title), story.brief.map(chapter => chapter.text));
+    assert.equal(story.brief[0].path, rule);
+    assert.deepEqual(story.result.map(chapter => chapter.criterion), [1,2]);
+    // What is not a criterion stays in the source line: the running text and the nested line.
+    assert.match(story.source, /Сохранить совместимость\. - вложенное уточнение/);
+    assert.doesNotMatch(story.source, /Обновить|статусы|Ещё один/);
+    // The title of the task is a heading as well.
+    assert.deepEqual(brief(['# Задача','- первое','- второе']), ['первое','второе']);
+    // A list introduced by running text is not taken: steps to reproduce are not criteria. It stays one criterion as before.
+    const steps = ['# Ошибка входа','Как воспроизвести:','1. Открыть страницу','2. Нажать кнопку'];
+    assert.deepEqual(brief(steps), ['Как воспроизвести: 1. Открыть страницу 2. Нажать кнопку']);
+    // So does a list with no heading above it, and one that continues after a line of text.
+    assert.deepEqual(brief(['- первое','- второе']), ['- первое - второе']);
+    assert.deepEqual(brief(['## Критерии','- первое','Пояснение.','- не критерий']), ['первое']);
+    // Checkbox items win: with them an ordinary list is part of the description, exactly as before.
+    const mixed = generate({markdown:['## Критерии','- обычный пункт','- [ ] Обновить src/orders.js.'].join('\n')});
+    assert.deepEqual(mixed.brief.map(chapter => chapter.text), ['Обновить src/orders.js.']);
+    assert.match(mixed.source, /- обычный пункт/);
+    // A list too long to be a list of criteria is left alone instead of failing the build.
+    const long = brief(['## Журнал', ...Array.from({length:101}, (_, i) => '- запись ' + i)]);
+    assert.equal(long.length, 1);
+    assert.match(long[0], /^- запись 0 - запись 1 /);
+    // Text in a code block and an empty item are still not criteria.
+    assert.deepEqual(brief(['## Критерии','- первое','~~~','- в блоке кода','~~~','- второе','-','    - с отступом как у кода']), ['первое','второе']);
+});
+
 test('leaves ambiguous and partial path matches unbound', t => {
     const {generate} = fixture(t);
     const markdown = ['- [ ] src/orders.js','- [ ] ./src/orders.js',
@@ -136,7 +172,7 @@ test('refuses unsafe task files, invalid Markdown, apparent secrets and excessiv
     assert.throws(() => generate({markdown:'- [ ] пункт\n'.repeat(101)}), /100/);
 });
 
-test('skips files refused by a filter, reports each reason and fails only when nothing is left', t => {
+test('skips files refused by a filter, reports each reason and fails only when nothing is left',{skip:process.platform!=='linux'&&'the working copy is read on Linux only'},t=>{
     const {repo, write, commit} = fixture(t);
     write('seed.php', seed);
     write('User.php', "<?php\nclass User { protected $casts = ['@p' => 'hashed']; }\n".replace('@p', 'password'));
@@ -192,4 +228,24 @@ test('labels a review without a task by its revisions instead of repeating the p
     assert.notEqual(data.task, data.project);
     assert.equal(autoReview({repo, paths:[rule], phase:'brief', title:'Задача'}).story.task, story.head.slice(0,7));
     assert.equal(autoReview({repo, paths:[rule], task:'WEB-42'}).data.task, 'WEB-42');
+});
+
+test('without a list takes every file changed between the commits, skips refused ones and asks for names in a working copy', t => {
+    const {repo, write, commit} = fixture(t);
+    write('README.md', '# Sample\n');
+    write('.npmrc', 'registry=https://registry.example.invalid/\n');
+    write(rule, "export const canCancel = order => order.status === 'new';\n");
+    commit();
+    const {story, skipped} = autoReview({repo, lang:'en'});
+    assert.deepEqual(story.files, ['README.md', rule]);
+    assert.deepEqual(skipped.map(item => item.path), ['.npmrc']);
+    assert.equal(story.result.length, 2);
+    // The same commits named explicitly give the same story.
+    const named = autoReview({repo, lang:'en', paths:['README.md', rule]}).story;
+    assert.deepEqual({...named, source:null}, {...story, source:null});
+    assert.match(story.source, /Not shown because of the file filters: 1/);
+    assert.throws(() => autoReview({repo, lang:'en', base:'HEAD', head:'HEAD'}), /не различаются/);
+    assert.throws(() => autoReview({repo, lang:'en', worktree:true}), /перечислите файлы через --file/);
+    // Commands that must not skip anything still need the list.
+    assert.throws(() => buildStory(parseStory(Buffer.from(JSON.stringify({...story, files:undefined}))), {repo}));
 });

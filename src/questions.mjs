@@ -1,7 +1,8 @@
 import {checkSecrets} from './git.mjs';
+import {t} from './messages.mjs';
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const ensure = condition => { if(!condition) throw Error('Некорректная привязка вопроса'); };
+const ensure = condition => { if(!condition) throw Error(t('questions.binding')); };
 function message(text,limit) {
     ensure(typeof text==='string' && text.trim() && text.length<=limit &&
         !/[\x00-\x08\x0b-\x1f\x7f]/u.test(text));
@@ -46,7 +47,7 @@ export class Questions {
             ensure(JSON.stringify(previous.body)===JSON.stringify(body));
             return this.status(request);
         }
-        if(this.#requests.size>=256)throw Error('Лимит вопросов текущего сеанса');
+        if(this.#requests.size>=256)throw Error(t('questions.limit'));
         this.#requests.set(request,{body,state:'queued'});
         this.#notify?.();
         return this.status(request);
@@ -64,7 +65,7 @@ export class Questions {
     }
     async next(seconds=0,signal) {
         ensure(Number.isInteger(seconds) && seconds>=0 && seconds<=45);
-        if(this.#notify)throw Error('Агент уже ждёт вопрос');
+        if(this.#notify)throw Error(t('questions.waiting'));
         const pending=()=>[...this.#requests.values()].find(v=>v.state==='queued');
         if(!pending() && seconds && !signal?.aborted){
             await new Promise(resolve=>{

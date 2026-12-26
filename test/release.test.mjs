@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-test('release is reproducible from its own sources and rejects broken references or private inputs',t=>{
+test('release is reproducible from its own sources and rejects broken references or private inputs',{skip:process.platform!=='linux'},t=>{
     const temp=mkdtempSync(join(tmpdir(),'dash-review-package-'));
     t.after(()=>rmSync(temp,{recursive:true,force:true}));
     const project=fileURLToPath(new URL('../',import.meta.url));

@@ -1,0 +1,45 @@
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  engine:
+    name: engine (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      # The whole chain once, the way a new user starts: build the sample walkthrough.
+      - run: node src/cli.mjs --lang en demo --no-open --no-voice
+      - run: node src/cli.mjs --lang en doctor
+        continue-on-error: true
+  launcher:
+    # On Windows the engine runs in a container; only the launcher runs on the host.
+    name: launcher (windows)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: node --test --test-timeout=90000 test/setup.test.mjs test/messages.test.mjs
+      - run: node src/cli.mjs doctor
+        continue-on-error: true
+      - run: node src/cli.mjs setup claude --print
+      - run: node src/cli.mjs setup docker --print

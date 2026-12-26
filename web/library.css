@@ -1,5 +1,5 @@
-:root{color-scheme:dark;--bg:#10131a;--pane:#161a22;--text:#eef2fa;--muted:#a0aec2;--accent:#6de5c3;--line:#2b3240;--hover:#1d2430;--active:#1b3936}
-:root.review{color-scheme:light;--bg:#f6f8fa;--pane:#fff;--text:#1e2936;--muted:#526478;--accent:#087260;--line:#d7dfe6;--hover:#eff4f7;--active:#dcf4ed}
+:root{color-scheme:dark;--bg:#10131a;--pane:#161a22;--text:#eef2fa;--muted:#a0aec2;--accent:#6de5c3;--line:#2b3240;--hover:#1d2430;--active:#1b3936;--bad:#ff9ba5}
+:root.review{color-scheme:light;--bg:#f6f8fa;--pane:#fff;--text:#1e2936;--muted:#526478;--accent:#087260;--line:#d7dfe6;--hover:#eff4f7;--active:#dcf4ed;--bad:#a62735}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 system-ui,sans-serif}
@@ -10,6 +10,8 @@ header .wrap{height:62px;justify-content:space-between}
 .brand{gap:11px;font-weight:680;font-size:17px;letter-spacing:-.4px}
 .brand svg{width:29px;color:var(--accent)}
 #origin{font-size:12px;color:var(--muted)}
+.side{display:flex;align-items:center;gap:16px;min-width:0}
+#language{min-height:30px;padding:3px 8px;font-size:12px;color:var(--muted)}
 #origin:before{content:'';display:inline-block;width:7px;height:7px;margin:0 8px 1px 0;border-radius:50%;background:var(--accent)}
 #origin.offline:before{background:currentColor}
 .heading{justify-content:space-between;margin:48px 0 22px}
@@ -45,7 +47,10 @@ a{color:inherit;text-decoration:none}
 .context{font-size:12px;color:var(--accent)}
 .open small,time{font-size:12px;color:var(--muted)}
 .phases{gap:6px}
-.phases a{font-size:12px;color:var(--text);padding:6px 11px}
+.phases a{font-size:12px;color:var(--text);padding:6px 11px;white-space:nowrap}
+.phases{flex-wrap:wrap;justify-content:flex-end}
+.outcome span{margin-left:8px;font-weight:650}
+.outcome .is-confirmed{color:var(--accent)}.outcome .is-problems{color:var(--bad)}.outcome .is-unverified{color:var(--muted)}
 time{text-align:right;white-space:nowrap}
 @media(max-width:740px){
  .wrap{width:calc(100% - 34px)}
@@ -56,6 +61,11 @@ time{text-align:right;white-space:nowrap}
  .open{flex-basis:100%}
  time{margin-left:auto}
  #origin{font-size:11px}
+ header .wrap{gap:10px}
+ .side{gap:8px}
+ .brand{flex:none}
+ #origin{display:flex;align-items:center;line-height:1.3}
+ #language{padding:3px 4px;flex:none}
  .brand{font-size:15px;gap:7px}
  button,select,.search{padding:7px 10px}
 }

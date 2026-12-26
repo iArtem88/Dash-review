@@ -4,36 +4,35 @@ import {constants,openSync,closeSync,fstatSync,readFileSync,realpathSync,lstatSy
 import {resolve,dirname,join} from 'node:path';
 import {visit} from 'jsonc-parser';
 import {parseStory} from './story.mjs';
+import {t,takeLanguage} from './messages.mjs';
 
-const usage = `node src/capture.mjs STORY.json --html PAGE.html --steps STEPS.json --phase brief|result --chapter N --out NEW_DIR
-Глава нумеруется с единицы. Новый каталог содержит story.json и снимки PNG.
-Локальная страница работает без JavaScript и подключения к сети. См. docs/capture.md.`;
+const usage = () => 'node src/capture.mjs STORY.json --html PAGE.html --steps STEPS.json --phase brief|result --chapter N --out NEW_DIR\n' + t('capture.help');
 const viewport = {width:1120,height:700};
 const fixtureUrl = 'https://fixture.invalid/';
 const policy = "sandbox; default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'";
-const check = (condition,message) => { if (!condition) throw Error(message); };
+const check = (condition,key,params) => { if (!condition) throw Error(t(key,params)); };
 
 function localPath(name) {
-    check(name && name.trim() && !/^[a-z]+:|^\/\/|[\x00-\x1f]/i.test(name),'Укажите локальный путь');
+    check(name && name.trim() && !/^[a-z]+:|^\/\/|[\x00-\x1f]/i.test(name),'capture.localPath');
     return resolve(name);
 }
 
 function readInput(name,limit) {
     const path = localPath(name);
-    check(realpathSync(path) === path && lstatSync(path).isFile(),'Нужен обычный файл без символических ссылок');
+    check(realpathSync(path) === path && lstatSync(path).isFile(),'capture.plainFile');
     const fd = openSync(path,constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {
         const info = fstatSync(fd);
-        check(info.isFile() && info.size > 0 && info.size <= limit,'Проверьте размер входного файла');
+        check(info.isFile() && info.size > 0 && info.size <= limit,'capture.size');
         return readFileSync(fd);
     } finally { closeSync(fd); }
 }
 
 function checkOutput(dir) {
-    check(!lstatSync(dir,{throwIfNoEntry:false}),'Каталог результата уже существует');
+    check(!lstatSync(dir,{throwIfNoEntry:false}),'capture.outExists');
     let parent = dirname(dir);
     while (!lstatSync(parent,{throwIfNoEntry:false})) parent = dirname(parent);
-    check(realpathSync(parent) === parent && lstatSync(parent).isDirectory(),'Укажите каталог без символических ссылок');
+    check(realpathSync(parent) === parent && lstatSync(parent).isDirectory(),'capture.directory');
 }
 
 function parseSteps(raw) {
@@ -41,31 +40,31 @@ function parseSteps(raw) {
     visit(raw,{
         onObjectBegin:() => keys.clear(),
         onObjectProperty(key) {
-            check(!keys.has(key),'Повторяющийся ключ шага');
+            check(!keys.has(key),'capture.duplicateKey');
             keys.add(key);
         },
-        onError:() => { throw Error('Некорректный JSON шагов'); }
+        onError:() => { throw Error(t('capture.stepsJson')); }
     },{disallowComments:true});
     const steps = JSON.parse(raw);
-    check(Array.isArray(steps) && steps.length <= 120,'Нужен массив до 120 шагов');
+    check(Array.isArray(steps) && steps.length <= 120,'capture.stepsLimit');
     let last = -1, count = 0;
     for (const [i,step] of steps.entries()) {
-        const message = 'Проверьте шаг ' + (i+1);
-        check(step && typeof step === 'object' && !Array.isArray(step),message);
+        const message = ['capture.step',{number:i+1}];
+        check(step && typeof step === 'object' && !Array.isArray(step),...message);
         const {action,id,value,at} = step;
         const shot = action === 'screenshot';
         const allowed = shot ? ['action','id','at'] : action === 'fill' ? ['action','id','value'] : ['action','id'];
         check(['click','fill','wait','scroll','screenshot'].includes(action)
-            && Object.keys(step).every(k => allowed.includes(k)),message);
-        check((shot && id === undefined) || (typeof id === 'string' && /^[a-z][a-z0-9_-]{0,63}$/i.test(id)),message);
-        if (action === 'fill') check(typeof value === 'string' && value.isWellFormed() && value.length <= 500,message);
+            && Object.keys(step).every(k => allowed.includes(k)),...message);
+        check((shot && id === undefined) || (typeof id === 'string' && /^[a-z][a-z0-9_-]{0,63}$/i.test(id)),...message);
+        if (action === 'fill') check(typeof value === 'string' && value.isWellFormed() && value.length <= 500,...message);
         if (shot) {
-            check(Number.isFinite(at) && (count ? at > last : at === 0) && at < 1,message + ' · время кадра');
+            check(Number.isFinite(at) && (count ? at > last : at === 0) && at < 1,'capture.stepTime',message[1]);
             last = at;
             count++;
         }
     }
-    check(count && count <= 60,'Нужно от 1 до 60 снимков');
+    check(count && count <= 60,'capture.shots');
     return steps;
 }
 
@@ -89,16 +88,16 @@ async function runSteps(page,steps,prefix) {
                 const box = await target.boundingBox();
                 frame.x = (box.x+box.width/2)/viewport.width;
                 frame.y = (box.y+box.height/2)/viewport.height;
-                check([frame.x,frame.y].every(v => v >= 0 && v <= 1),'Цель вне кадра');
+                if (![frame.x,frame.y].every(v => v >= 0 && v <= 1)) throw Error('target outside the frame');
             }
             const png = await page.screenshot({type:'png',animations:'disabled',caret:'hide'});
             remaining -= png.length;
-            check(remaining >= 0,'Снимки превышают 64 МиБ');
+            if (remaining < 0) throw Error('screenshots over 64 MiB');
             images.set(image,png);
             frames.push(frame);
         } catch {
             // Playwright errors can quote page content and input values.
-            throw Error('Не выполнен шаг ' + (i+1) + ' · ' + action + ' · проверьте цель, видимость и лимиты');
+            throw Error(t('capture.stepFailed',{number:i+1,action}));
         }
     }
     return {frames,images};
@@ -110,7 +109,7 @@ async function capture(html,steps,prefix) {
         channel:'chrome',chromiumSandbox:true,timeout:15000,
         args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND',
             '--proxy-server=http://unreachable.invalid:9','--proxy-bypass-list=<-loopback>']
-    }).catch(() => { throw Error('Не удалось запустить Google Chrome с включённой песочницей'); });
+    }).catch(() => { throw Error(t('capture.chrome')); });
     const timer = setTimeout(() => browser.close().catch(() => {}),30000);
     try {
         const context = await browser.newContext({
@@ -137,11 +136,11 @@ async function capture(html,steps,prefix) {
             blocked = true;
             return route.abort();
         });
-        await page.goto(fixtureUrl).catch(() => { throw Error('Не удалось открыть локальную страницу'); });
+        await page.goto(fixtureUrl).catch(() => { throw Error(t('capture.open')); });
         const forbidden = 'script,iframe,frame,object,embed,base,link,meta[http-equiv],a[href],area[href],form[action],[formaction]';
-        check(served && !blocked && !await page.locator(forbidden).count(),'Нужен автономный HTML без скриптов, навигации и внешних ресурсов');
+        check(served && !blocked && !await page.locator(forbidden).count(),'capture.standalone');
         const result = await runSteps(page,steps,prefix);
-        check(!blocked && page.url() === fixtureUrl,'Страница вызвала ошибку или попыталась обратиться к другому ресурсу');
+        check(!blocked && page.url() === fixtureUrl,'capture.pageError');
         return result;
     } finally {
         clearTimeout(timer);
@@ -150,23 +149,23 @@ async function capture(html,steps,prefix) {
 }
 
 async function run(args) {
-    if (!args.length || ['-h','--help'].includes(args[0])) return console.log(usage);
+    if (!args.length || ['-h','--help'].includes(args[0])) return console.log(usage());
     const options = Object.fromEntries(['html','steps','phase','chapter','out'].map(key => [key,{type:'string'}]));
     const {values,positionals} = parseArgs({args,options,allowPositionals:true});
     const {html,steps,phase,chapter,out} = values;
-    check(positionals.length === 1 && html && steps && out && ['brief','result'].includes(phase) && /^[1-9]\d{0,2}$/.test(chapter),usage);
+    if (!(positionals.length === 1 && html && steps && out && ['brief','result'].includes(phase) && /^[1-9]\d{0,2}$/.test(chapter))) throw Error(usage());
     const dir = localPath(out);
     checkOutput(dir);
     const story = parseStory(readInput(positionals[0],512*1024));
     const scene = story[phase]?.[Number(chapter)-1];
-    check(scene,'Нет такой главы');
-    check(!scene.frames,'В главе уже есть снимки');
+    check(scene,'capture.noChapter');
+    check(!scene.frames,'capture.hasFrames');
     const decoder = new TextDecoder('utf-8',{fatal:true});
     const plan = parseSteps(decoder.decode(readInput(steps,64*1024)));
     const document = decoder.decode(readInput(html,1024*1024));
     const {frames,images} = await capture(document,plan,'capture-'+phase+'-'+chapter+'-');
     for (const ch of [...story.brief || [], ...story.result || []]) {
-        check(!ch.frames?.some(f => images.has(f.image)),'Имя снимка уже используется');
+        check(!ch.frames?.some(f => images.has(f.image)),'capture.nameUsed');
     }
     scene.frames = frames;
     const output = Buffer.from(JSON.stringify(story,null,2)+'\n');
@@ -181,7 +180,7 @@ async function run(args) {
 }
 
 process.umask(0o077);
-try { await run(process.argv.slice(2)); }
+try { await run(takeLanguage(process.argv.slice(2))); }
 catch (error) {
     console.error('Dash Review · '+String(error.message).replace(/[\x00-\x09\x0b-\x1f\x7f]/g,''));
     process.exitCode = 1;

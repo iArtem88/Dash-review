@@ -1,17 +1,18 @@
 import {parseJson,readInput} from './input.mjs';
 import {checkSecrets} from './git.mjs';
+import {t} from './messages.mjs';
 
 const counters={input:'input_tokens',output:'output_tokens',cacheRead:'cache_read_input_tokens',cacheWrite:'cache_creation_input_tokens'};
 const keys=Object.keys(counters);
 const limit=16*1024*1024;
-const ensure=(condition,message)=>{if(!condition)throw Error(message)};
+const ensure=(condition,key)=>{if(!condition)throw Error(t(key))};
 const validCount=n=>Number.isSafeInteger(n) && n>=0;
 const measures=usage=>{
     const counts={};
     for(const [key,field] of Object.entries(counters)){
         const value=usage?.[field];
         if(value==null && key.startsWith('cache'))continue;
-        ensure(validCount(value),'Неполные или некорректные измерения токенов');
+        ensure(validCount(value),'usage.counts');
         counts[key]=value;
     }
     return counts;
@@ -20,8 +21,8 @@ const measures=usage=>{
 // A structured export may contain private prompts and source text. Only retain IDs
 // for grouping in memory. Never include messages or parser diagnostics in the output.
 export function extractUsage(bytes,{session=false,turn}={}) {
-    ensure(bytes.length<=limit,'Экспорт превышает 16 МиБ');
-    ensure(session?turn===undefined:Number.isSafeInteger(turn)&&turn>0,'Выберите --session или --turn с единицы');
+    ensure(bytes.length<=limit,'usage.tooLarge');
+    ensure(session?turn===undefined:Number.isSafeInteger(turn)&&turn>0,'usage.scope');
     let records;
     try {
         const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes).trim();
@@ -30,62 +31,62 @@ export function extractUsage(bytes,{session=false,turn}={}) {
         const decode=line=>parseJson(Buffer.from(line),{checkText:false,maxDepth:48});
         try { records=lines.filter(l=>l.trim()).map(decode); }
         catch { records=[decode(text)]; }
-    } catch { throw Error('Нужен завершённый экспорт JSON или JSONL'); }
+    } catch { throw Error(t('usage.format')); }
 
     const messages=new Map();
     let id,number=1,last,open=false;
     for(const event of records){
-        ensure(typeof event?.type==='string','Неизвестная структура экспорта');
+        ensure(typeof event?.type==='string','usage.structure');
         if(!['assistant','result'].includes(event.type))continue;
         if(event.type==='assistant' && typeof event.parent_tool_use_id==='string' && event.parent_tool_use_id)continue;
-        ensure(typeof event.session_id==='string' && event.session_id.trim(),'Нет идентификатора сессии');
+        ensure(typeof event.session_id==='string' && event.session_id.trim(),'usage.noSession');
         id??=event.session_id;
-        ensure(id===event.session_id,'В экспорте смешаны разные сессии');
+        ensure(id===event.session_id,'usage.mixed');
         if(event.type==='result'){
             if(!session && number===turn){
-                ensure(messages.size>0,'В этом ходе нет измерений основного агента');
+                ensure(messages.size>0,'usage.emptyTurn');
                 const totals={};
                 for(const key of keys){
                     let sum=0;
                     for(const counts of messages.values()){
                         if(counts[key]===undefined){sum=undefined;break}
                         sum+=counts[key];
-                        ensure(validCount(sum),'Сумма токенов вне допустимого диапазона');
+                        ensure(validCount(sum),'usage.sum');
                     }
                     if(sum!==undefined)totals[key]=sum;
                 }
-                last={source:'Claude Code · ход '+turn+' · основной агент, без субагентов',requests:messages.size,...totals};
-            } else if(session)last={source:'Claude Code · итоговый счётчик сессии из экспорта',...measures(event.usage)};
+                last={source:t('usage.sourceTurn',{turn}),requests:messages.size,...totals};
+            } else if(session)last={source:t('usage.sourceSession'),...measures(event.usage)};
             number++;
             open=false;
             continue;
         }
         open=true;
         if(session||number!==turn)continue;
-        ensure(event.parent_tool_use_id===null || event.parent_tool_use_id===undefined,'Некорректное поле родительского вызова');
+        ensure(event.parent_tool_use_id===null || event.parent_tool_use_id===undefined,'usage.parent');
         const key=event.message?.id;
-        ensure(typeof key==='string' && key.trim() && key.length<=256,'Неизвестный идентификатор ответа');
+        ensure(typeof key==='string' && key.trim() && key.length<=256,'usage.messageId');
         const counts=measures(event.message.usage);
         const previous=messages.get(key);
-        ensure(!previous||keys.every(k=>counts[k]===previous[k]),'У одного ответа разные измерения');
+        ensure(!previous||keys.every(k=>counts[k]===previous[k]),'usage.conflict');
         messages.set(key,counts);
     }
-    ensure(last && (!session||!open),'Нет завершённого результата для выбранной области');
+    ensure(last && (!session||!open),'usage.noResult');
     return last;
 }
 
 export function exportUsage(path,options) {
-    return extractUsage(readInput(path,limit,'Экспорт'),options);
+    return extractUsage(readInput(path,limit,t('label.export')),options);
 }
 
 // This is the only input format accepted by the builder. It cannot open a session log.
 export function readUsage(path) {
     if(path===undefined)return;
-    const usage=parseJson(readInput(path,16384,'Статистика'));
+    const usage=parseJson(readInput(path,16384,t('label.usage')));
     ensure(usage && typeof usage.source==='string' && usage.source.length<=3000 &&
         Object.keys(usage).every(key=>key==='source'||keys.includes(key)||key==='requests') &&
         validCount(usage.input) && validCount(usage.output) &&
-        [...keys,'requests'].every(k=>!(k in usage)||validCount(usage[k])),'Укажите только подготовленные счётчики usage');
+        [...keys,'requests'].every(k=>!(k in usage)||validCount(usage[k])),'usage.prepared');
     checkSecrets(usage.source);
     return usage;
 }

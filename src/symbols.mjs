@@ -1,10 +1,15 @@
 import PhpParser from 'php-parser';
 import {phpLanguage} from '@codemirror/lang-php';
 import {javascriptLanguage, jsxLanguage, typescriptLanguage, tsxLanguage} from '@codemirror/lang-javascript';
+import {treeLanguages} from './declarations.mjs';
+import {t} from './messages.mjs';
 
+const {python,go,java,rust,cpp} = treeLanguages;
 const languages = new Map([
     ['php',phpLanguage], ['js',javascriptLanguage], ['jsx',jsxLanguage],
-    ['ts',typescriptLanguage], ['tsx',tsxLanguage], ['vue','vue']
+    ['ts',typescriptLanguage], ['tsx',tsxLanguage], ['vue','vue'],
+    ['py',python], ['pyi',python], ['go',go], ['java',java], ['rs',rust],
+    ...['c','h','cc','cpp','cxx','hpp','hh','hxx'].map(extension=>[extension,cpp])
 ]);
 const containers = new Set(['ClassDeclaration','TraitDeclaration','EnumDeclaration','InterfaceDeclaration']);
 const phpContainers = new Set(['class','interface','trait','enum']);
@@ -12,15 +17,13 @@ const maxSymbol = 1024;
 const anonymous = 'class@anonymous';
 const identifier = /^#?[$_\p{ID_Start}][$_\p{ID_Continue}]*$/u;
 const phpName = /^[_\p{ID_Start}][_\p{ID_Continue}]*(?:\\[_\p{ID_Start}][_\p{ID_Continue}]*)*$/u;
-const syntaxError = 'Синтаксическая ошибка при поиске объявления. Проверьте файл или укажите line.';
-const namespaceError = 'Не удалось распознать пространство имён PHP';
 // The CodeMirror grammar rejects part of valid modern PHP. Such files are indexed by this parser instead.
 const phpParser = new PhpParser({parser:{extractDoc:false, suppressErrors:false}, ast:{withPositions:true}});
 
 function languageFor(path) {
-    const ext = /\.(php|[cm]?[jt]s|[jt]sx|vue)$/i.exec(path)?.[1].toLowerCase().replace(/^[cm]/,'');
+    const ext = /\.(\w+)$/.exec(path)?.[1].toLowerCase().replace(/^[cm](?=[jt]s$)/,'');
     const language = languages.get(ext);
-    if (!language) throw Error('Поиск объявления недоступен для этого типа файла. Укажите line.');
+    if (!language) throw Error(t('symbols.fileType'));
     return language;
 }
 
@@ -56,7 +59,7 @@ function toIndex(text,records) {
 function phpDeclarations(text) {
     let program;
     try { program = phpParser.parseCode(text,''); }
-    catch { throw Error(syntaxError); }
+    catch { throw Error(t('symbols.syntax')); }
     const records = [];
     // The range of a declaration as the grammar reports it: with attributes and the semicolon of a bodiless method.
     function span({loc,attrGroups=[],body}) {
@@ -83,7 +86,7 @@ function phpDeclarations(text) {
     for (const node of program.children) {
         // The global namespace block is reported as [''].
         const name = node.kind==='namespace' ? String(node.name) : '';
-        if (name && !phpName.test(name)) throw Error(namespaceError);
+        if (name && !phpName.test(name)) throw Error(t('symbols.namespace'));
         (node.kind==='namespace' ? node.children : [node]).forEach(child=>declaration(child,name ? name+'\\' : ''));
     }
     // Anonymous classes are expressions and can sit at any depth.
@@ -187,7 +190,7 @@ function declarations(language,text) {
     children(tree.topNode,node=>{
         if (node.name==='NamespaceDefinition') {
             const name = nameOf(node.getChild('QualifiedName') ?? node.getChild('Name'));
-            if (name && !phpName.test(name)) throw Error(namespaceError);
+            if (name && !phpName.test(name)) throw Error(t('symbols.namespace'));
             const prefix = name ? name+'\\' : '';
             const block = node.getChild('Block');
             if (block) children(block,child=>declaration(child,prefix));
@@ -255,15 +258,81 @@ function vueDeclarations(text) {
     return merged;
 }
 
+// Python, Go, Java, Rust, C and C++. A tree without errors is used as it is. A tree with errors is a guess:
+// Python is then refused as a whole, because its nesting is indentation. In the languages with braces a name
+// is still taken when the damage is provably elsewhere, by the same rules as for JS above: the brackets of
+// the file balance, the name sits at the bracket depth that the tree claims, there is no error from the start
+// of the declaration to the end of its name, the previous declaration is not damaged at its own level unless
+// a semicolon ends it, and the enclosing container passed the same test.
+function treeDeclarations({parser,walk,tolerant},text) {
+    const tree = parser.parse(text);
+    const errors = [], depths = [], pending = [0], skews = [], containers = [];
+    let open = 0, balanced = true, skew = 0;
+    tree.iterate({enter(node) {
+        const step = node.name.length!==1 ? 0 : '([{'.includes(node.name) ? 1 : ')]}'.includes(node.name) ? -1 : 0;
+        if (node.type.isError) errors.push({from:node.from,to:node.to,depth:open});
+        else if (step) {
+            open += step;
+            balanced &&= open>=0;
+            pending[pending.length-1] += step;
+            depths.push([node.from,open-step]);
+        }
+        pending.push(0);
+    }, leave(node) {
+        // A finished node that keeps a bracket open or closes a foreign one shifts the depth of what follows:
+        // from here the tree and the tokens disagree by `skew` until another node gives the bracket back.
+        const left = pending.pop();
+        if (left) skews.push([node.to,skew += left]);
+    }});
+    if (errors.length && !tolerant) throw Error(t('symbols.syntax'));
+    // The first entry of a sorted list of [offset, value] that lies at or after an offset.
+    function after(list,offset) {
+        let low = 0, high = list.length;
+        while (low<high) {
+            const middle = (low+high)>>1;
+            if (list[middle][0]<offset) low = middle+1;
+            else high = middle;
+        }
+        return low;
+    }
+    // Bracket depth at an offset, counted from tokens alone.
+    const depthAt = offset => depths[after(depths,offset)]?.[1] ?? open;
+    // The difference between that depth and the nesting of the tree for a node that starts at an offset.
+    const skewAt = offset => skews[after(skews,offset+1)-1]?.[1] ?? 0;
+    const damaged = (from,to) => errors.some(error=>error.from<=to && error.to>=from);
+    function trusted(name,node) {
+        if (!errors.length) return true;
+        if (open || !balanced || skewAt(name.from) || damaged(node.from,name.to)) return false;
+        let previous = node.prevSibling;
+        while (previous?.name.endsWith('Comment')) previous = previous.prevSibling;
+        const level = depthAt(node.from);
+        if (previous && previous.lastChild?.name!==';' && errors.some(({from,to,depth})=>
+            depth===level && from>=previous.from && to<=previous.to && to>previous.from)) return false;
+        const outer = containers.findLast(container=>container.from<=node.from && container.to>=node.to);
+        return !outer || outer.trusted;
+    }
+    const records = [];
+    walk(tree.topNode,(prefix,name,node,container)=>{
+        if (!name) return;
+        const sound = trusted(name,node);
+        if (container) containers.push({from:node.from,to:node.to,trusted:sound});
+        return record(records,prefix,text.slice(name.from,name.to),name.from,sound,node.from,node.to,container);
+    },node=>text.slice(node.from,node.to),(from,to)=>!damaged(from,to));
+    const index = toIndex(text,records);
+    // Absence of a name proves nothing when the tree has errors.
+    index.partial = errors.length>0;
+    return index;
+}
+
 function indexFor(path,text) {
     const language = languageFor(path);
-    return language==='vue' ? vueDeclarations(text) : declarations(language,text);
+    return language==='vue' ? vueDeclarations(text) : language.walk ? treeDeclarations(language,text) : declarations(language,text);
 }
 
 // Every declaration that resolve() accepts for this version of a file, in source order.
 // source is the text of the declaration: the same for both PHP parsers, with attributes and modifiers.
 export function listDeclarations({path,text}) {
-    if (typeof path!=='string' || typeof text!=='string') throw Error('Проверьте путь и версию файла');
+    if (typeof path!=='string' || typeof text!=='string') throw Error(t('symbols.listInput'));
     const index = indexFor(path,text);
     return index.records.filter(([key])=>index.get(key)).map(([key,,,start,end,container])=>(
         {symbol:key, line:index.get(key), source:text.slice(start,end), container}));
@@ -274,16 +343,16 @@ export function createResolver() {
     const cache = new Map();
     return function resolve({path,text,symbol}) {
         if (typeof path!=='string' || typeof text!=='string' || typeof symbol!=='string' ||
-            !symbol || symbol.length>maxSymbol) throw Error('Проверьте путь, версию файла и symbol');
+            !symbol || symbol.length>maxSymbol) throw Error(t('symbols.resolveInput'));
         const language = languageFor(path);
         if (!cache.has(language)) cache.set(language,new Map());
         const versions = cache.get(language);
         if (!versions.has(text)) versions.set(text,indexFor(path,text));
         const index = versions.get(text);
         const line = index.get(language===phpLanguage ? symbol.replace(/^\\/,'') : symbol);
-        if (index.partial && !line) throw Error(syntaxError);
-        if (line===null) throw Error('Неоднозначное объявление. Укажите line.');
-        if (!line) throw Error('Объявление не найдено в выбранной версии файла. Проверьте symbol и сторону сравнения.');
+        if (index.partial && !line) throw Error(t('symbols.syntax'));
+        if (line===null) throw Error(t('symbols.ambiguous'));
+        if (!line) throw Error(t('symbols.notFound'));
         return line;
     };
 }

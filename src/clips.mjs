@@ -3,6 +3,7 @@ import {readInput} from './input.mjs';
 import {waveInfo,trackFingerprint} from './media-integrity.mjs';
 import {dirname,join,resolve} from 'node:path';
 import {lstatSync,mkdirSync,realpathSync} from 'node:fs';
+import {t} from './messages.mjs';
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const limit = 64 * 1024 * 1024;
@@ -13,7 +14,7 @@ export function directory(path) {
     let parent = dir;
     while (!stat(parent)) parent = dirname(parent);
     if (!stat(parent).isDirectory() || realpathSync(parent) !== parent) {
-        throw Error('Укажите обычный каталог без символических ссылок');
+        throw Error(t('clips.directory'));
     }
     mkdirSync(dir,{recursive:true,mode:0o700});
     return dir;
@@ -24,7 +25,7 @@ function readClip(dir,file) {
     try { bytes=readInput(join(dir,file),limit,file); }
     catch (error) {
         if (error.code==='ENOENT') return;
-        if (error.code) throw Error(file+' · не удалось прочитать запись');
+        if (error.code) throw Error(t('clips.unreadable',{file}));
         throw error;
     }
     const {format,rate,samples,data} = waveInfo(bytes,file,true);
@@ -48,18 +49,18 @@ export function prepare(story,voice,dir,provider) {
                 if (!clip) missing.push(provider ? {file,text,spoken} : {file,text});
                 else {
                     if (provider && (clip.rate!==provider.rate || clip.format.readUInt16LE(2)!==1))
-                        throw Error(file + ' · кеш Piper не соответствует профилю');
+                        throw Error(t('clips.piperCache',{file}));
                     format ??= clip.format;
-                    if (!format.equals(clip.format)) throw Error(file + ' · частота и число каналов всех записей должны совпадать');
+                    if (!format.equals(clip.format)) throw Error(t('clips.format',{file}));
                 }
                 clips.set(file,clip);
             }
             const clip = clips.get(file);
             if (!clip) continue;
             samples += clip.samples;
-            if (samples > 900*clip.rate) throw Error(phase + ' · длительность этапа превышает 15 минут');
+            if (samples > 900*clip.rate) throw Error(t('clips.phaseTooLong',{phase}));
             remaining -= clip.data.length;
-            if (remaining < 0) throw Error('Дорожки превышают 64 МиБ');
+            if (remaining < 0) throw Error(t('clips.tooLarge'));
             ends.push(samples/clip.rate);
             parts.push(clip.data);
         }
@@ -82,7 +83,7 @@ function concatenate(format,parts) {
 }
 
 export function mix({missing,format,phases,voice}) {
-    if (missing.length) throw Error('Нет записей · ' + missing.length + '. Получите список командой plan');
+    if (missing.length) throw Error(t('clips.missing',{count:missing.length}));
     const recordings = new Map(), tracks = {};
     for (const [phase,{parts,ends,texts}] of Object.entries(phases)) {
         const bytes = concatenate(format,parts);

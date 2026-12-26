@@ -7,26 +7,27 @@ import {render} from './render.mjs';
 import {allowedName} from './server.mjs';
 import {readInput} from './input.mjs';
 import {readEvidence} from './evidence.mjs';
+import {language,t} from './messages.mjs';
 
 // `allowSecretLike` is the operator's list of paths. It is never read from the story.
 export function buildStory(story,{repo,media,worktree=false,narration,evidence,allowSecretLike}) {
     const {base,head,files:paths} = story;
     const pinned = /^worktree-[a-f0-9]{64}$/.test(head);
     if (worktree && !pinned && head!=='WORKTREE')
-        throw Error('Для рабочей копии укажите WORKTREE или идентификатор её снимка в head');
+        throw Error(t('build.worktreeHead'));
     if (!worktree && (pinned || head==='WORKTREE'))
-        throw Error('Для чтения рабочей копии включите параметр worktree');
+        throw Error(t('build.worktreeOff'));
     const git = snapshot({repo,base,head,paths,worktree,allowSecretLike});
     if (pinned && head!==git.head)
-        throw Error('Выбранные файлы изменились после создания сценария. Обновите сценарий и проверьте строки.');
+        throw Error(t('build.stale'));
     const report=story.checks?.some(c=>c.ref)?readEvidence(evidence):undefined;
     return compileStory(story,git,media,narration,report);
 }
 
 export function loadStory({input,repo,media,worktree,evidence,usage,allowSecretLike}) {
-    let story = parseStory(readInput(input,512*1024,'Сценарий'));
+    let story = parseStory(readInput(input,512*1024,t('label.story')));
     if (usage!==undefined) {
-        if(story.usage)throw Error('Счётчики уже заданы в сценарии. Выберите один источник измерений.');
+        if(story.usage)throw Error(t('build.usageTwice'));
         story=parseStory(Buffer.from(JSON.stringify({...story,usage})));
     }
     return buildStory(story,{repo,media,worktree,evidence,allowSecretLike});
@@ -34,12 +35,12 @@ export function loadStory({input,repo,media,worktree,evidence,usage,allowSecretL
 
 export async function publish(data, {dir,name,replace=false}) {
     const fileName = (name || data.id.slice(0,16)) + '.html';
-    if (!allowedName.test(fileName) || Buffer.byteLength(fileName)>240) throw Error('Проверьте имя разбора');
+    if (!allowedName.test(fileName) || Buffer.byteLength(fileName)>240) throw Error(t('build.name'));
     const path = resolve(dir,fileName);
     const output = await render(data);
-    if (Buffer.byteLength(output)>192*1024*1024) throw Error('Пакет превышает 192 МиБ');
+    if (Buffer.byteLength(output)>192*1024*1024) throw Error(t('build.tooLarge'));
     mkdirSync(dir,{recursive:true,mode:0o700});
-    if (!lstatSync(dir).isDirectory()) throw Error('Нужен обычный каталог');
+    if (!lstatSync(dir).isDirectory()) throw Error(t('build.directory'));
     const tmp = join(dir,'.'+randomUUID()+'.tmp');
     const fd=openSync(tmp,'wx',0o600);
     try {
@@ -48,7 +49,7 @@ export async function publish(data, {dir,name,replace=false}) {
         if (replace) renameSync(tmp,path);
         else linkSync(tmp,path);
     } catch (error) {
-        if (error.code==='EEXIST') throw Error('Разбор уже существует. Выберите другое имя или укажите --replace');
+        if (error.code==='EEXIST') throw Error(t('build.exists'));
         throw error;
     } finally {
         try { unlinkSync(tmp); } catch (e) { if(e.code!=='ENOENT')throw e; }
@@ -56,16 +57,18 @@ export async function publish(data, {dir,name,replace=false}) {
     return path;
 }
 
+// The draft is written in the engine language and says so in `lang`: its author keeps or changes both.
 export function draft({repo,base,head,paths,title,project,worktree,allowSecretLike}) {
+    const lang = language();
     const git = snapshot({repo,base,head,paths,worktree,allowSecretLike});
     const result = paths.map(path=>{
         const f=git.sources[path];
         const status=git.changes.find(c=>c.path===path)?.status;
-        const label=({A:'Добавлен',M:'Изменён',D:'Удалён'})[status] || 'Без изменений';
+        const label=t('status.'+(({A:'added',M:'modified',D:'deleted'})[status] || 'unchanged'));
         const count=(f.current??f.previous).replace(/\n$/,'').split('\n').length;
         return {title:path.split('/').at(-1).slice(0,150),path,
             line:Math.min(count,(f.edits[0]?.[2]??0)+1),
-            text:label+' · '+path,detail:'Черновик из Git. Уточните причину изменения и способ проверки.'};
+            text:label+' · '+path,detail:t('draft.detail')};
     });
-    return {version:1,project,title,source:worktree?'Черновик по рабочей копии':'Черновик по выбранным файлам Git',base:git.base,head:git.head,files:paths,result};
+    return {version:1,lang,project,title,source:t(worktree?'draft.sourceWorktree':'draft.sourceGit'),base:git.base,head:git.head,files:paths,result};
 }

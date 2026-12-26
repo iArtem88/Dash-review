@@ -9,8 +9,9 @@ import {openMedia} from './media.mjs';
 import {readInput} from './input.mjs';
 import {bindChecks,readEvidence} from './evidence.mjs';
 import {parseStory} from './story.mjs';
+import {language,t,takeLanguage} from './messages.mjs';
 
-const help = `Dash Review · монтаж и локальное озвучивание
+const help = () => `Dash Review · ${t('narrate.title')}
   node src/narrate.mjs plan STORY.json (--voice LABEL | --piper PROFILE.json) --media DIR [--evidence REPORT.json]
   node src/narrate.mjs assemble STORY.json (--voice LABEL | --piper PROFILE.json) --media DIR --out NEW.json [--evidence REPORT.json] [--only-voice] [--replace]`;
 const stat = path => lstatSync(path,{throwIfNoEntry:false});
@@ -18,9 +19,9 @@ const stat = path => lstatSync(path,{throwIfNoEntry:false});
 function publish(path,bytes,replace=false) {
     const info = stat(path);
     if (info) {
-        if (!info.isFile() || info.nlink !== 1) throw Error('Недопустимый файл · ' + basename(path));
+        if (!info.isFile() || info.nlink !== 1) throw Error(t('narrate.badFile',{name:basename(path)}));
         if (info.size === bytes.length && readFileSync(path).equals(bytes)) return;
-        if (!replace) throw Error('Файл уже существует с другим содержимым · ' + basename(path));
+        if (!replace) throw Error(t('narrate.exists',{name:basename(path)}));
     }
     const tmp = join(dirname(path),'.'+randomUUID()+'.tmp');
     try {
@@ -33,23 +34,25 @@ function publish(path,bytes,replace=false) {
 }
 
 async function run([command,...args]) {
-    if (!command || ['-h','--help','help'].includes(command)) return console.log(help);
-    if (!['plan','assemble'].includes(command)) throw Error(help);
+    if (!command || ['-h','--help','help'].includes(command)) return console.log(help());
+    if (!['plan','assemble'].includes(command)) throw Error(help());
     const options = {piper:{type:'string'},voice:{type:'string'},media:{type:'string'},evidence:{type:'string'}};
     if (command==='assemble') Object.assign(options,{out:{type:'string'},replace:{type:'boolean'},'only-voice':{type:'boolean'}});
     const {values:{voice:manual,piper,media,out,replace,evidence,'only-voice':only},positionals} = parseArgs({args,options,allowPositionals:true});
-    if (positionals.length!==1 || Boolean(manual)===Boolean(piper) || !media || (command==='assemble' && !out)) throw Error(help);
+    if (positionals.length!==1 || Boolean(manual)===Boolean(piper) || !media || (command==='assemble' && !out)) throw Error(help());
     const profile = piper ? readPiper(piper) : undefined;
     const voice = profile?.label ?? manual;
     const [input] = positionals;
-    const story = parseStory(readInput(input,512*1024,'Сценарий'));
+    const story = parseStory(readInput(input,512*1024,t('label.story')));
     const spokenChecks=story.result?.some(c=>c.check);
     if(spokenChecks && !/^(?:[a-f0-9]{40}|[a-f0-9]{64}|worktree-[a-f0-9]{64})$/.test(story.head))
-        throw Error('Для озвучивания проверки закрепите head полным идентификатором из validate');
+        throw Error(t('narrate.pinHead'));
+    // A spoken check sentence is recorded in one language: keep it in the story for later builds.
+    if(spokenChecks)story.lang??=language();
     const {script}=bindChecks(story,story.head,spokenChecks?readEvidence(evidence):undefined);
     const voices = story.voices ??= [];
     const matches = voices.filter(v=>v.label===voice);
-    if (matches.length>1) throw Error('Метка голоса неоднозначна');
+    if (matches.length>1) throw Error(t('narrate.ambiguousVoice'));
     const target = {label:voice,credit:profile?undefined:matches[0]?.credit};
     if (only) voices.splice(0,voices.length,target);
     else if (matches.length) voices[voices.indexOf(matches[0])] = target;
@@ -64,9 +67,9 @@ async function run([command,...args]) {
     const dest = resolve(out);
     const protectedPaths=[input,evidence,piper,profile && profile.request.model+'.json'].filter(Boolean);
     if (!dest.endsWith('.json') || protectedPaths.some(path=>dest===resolve(path)))
-        throw Error('Для --out нужен отдельный .json');
+        throw Error(t('narrate.out'));
     if (spokenChecks && voices.some(v=>v!==target && !v.result?.fingerprint))
-        throw Error('Для других голосов нет привязки к проверке. Повторите монтаж с --only-voice.');
+        throw Error(t('narrate.otherVoices'));
     directory(dirname(dest));
     const audio = profile ? await synthesize(script,profile,dir) : prepare(script,voice,dir);
     const {recordings,tracks} = mix(audio);
@@ -86,7 +89,7 @@ async function run([command,...args]) {
 }
 
 process.umask(0o077);
-try { await run(process.argv.slice(2)); }
+try { await run(takeLanguage(process.argv.slice(2))); }
 catch (error) {
     console.error('Dash Review · '+String(error.message).replace(/[\x00-\x09\x0b-\x1f\x7f]/g,''));
     process.exitCode = 1;
