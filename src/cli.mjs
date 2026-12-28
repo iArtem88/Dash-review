@@ -221,7 +221,8 @@ async function run(args) {
         tell(memory);
         console.log(JSON.stringify({base:data.base,head:data.head,brief:data.steps.brief.length,
             result:data.steps.result.length,files:Object.keys(data.sources).length,...summarizeChecks(data.checks),
-            outcome:data.outcome?.counts,advice:(await import('./advice.mjs')).advise(data)}));
+            outcome:data.outcome?.counts,advice:(await import('./advice.mjs')).advise(data,
+                {unbound:(await import('./evidence.mjs')).unboundNames(story,data.head,v.evidence)})}));
         return;
     }
     await output(data,memory);

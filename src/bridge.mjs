@@ -11,7 +11,7 @@ import {serve} from './server.mjs';
 import {buildStory,publish} from './build.mjs';
 import {parseStory} from './story.mjs';
 import {Questions} from './questions.mjs';
-import {summarizeChecks} from './evidence.mjs';
+import {summarizeChecks,unboundNames} from './evidence.mjs';
 import {summaryText,taskText} from './summary.mjs';
 import {advise} from './advice.mjs';
 import {parseJson} from './input.mjs';
@@ -63,7 +63,7 @@ export function createBridge({repo,project,dir,media,voice,piper,installed,trans
         if(name==='dash_review_outstanding')return {received:questions.outstanding()};
         if(Object.hasOwn(args,'worktree') && typeof args.worktree!=='boolean')
             throw Error(t('bridge.worktree'));
-        let data,missing,plan,skipped,memory;
+        let data,missing,plan,skipped,memory,unbound=[];
         const narration=voice?{label:voice,onMissing:clips=>{missing=clips}}:undefined;
         // A build may run twice when the remembered task does not fit: only the last run says which clips are missing.
         if(name==='dash_review_auto') {
@@ -84,6 +84,8 @@ export function createBridge({repo,project,dir,media,voice,piper,installed,trans
                 const completed=completeStory(story,brief);
                 return {story:completed,data:buildStory(completed,{repo,media,worktree:args.worktree,narration,evidence,allowSecretLike})};
             }));
+            // Failing tests of the report that the story shows nowhere: named to the author only.
+            unbound=unboundNames(story,data.head,evidence);
         }
         const spoken=Object.values(data.voices).some(v=>v.brief?.audio||v.result?.audio);
         const found=!piper&&!voice&&!spoken&&installed?installed(data.lang):undefined;
@@ -122,7 +124,7 @@ export function createBridge({repo,project,dir,media,voice,piper,installed,trans
             // Whether the criteria are the ones shown before development. The lists are in the walkthrough.
             agreement:agreement&&{state:agreement.state,shownAt:agreement.shownAt,reused:agreement.reused,changes:agreement.changes?.length},
             // For the author of the story, not for the user: what would make it more complete.
-            advice:(lines=>lines.length?lines:undefined)([...wordNotes(memory.notes,'en'),...advise(data)])};
+            advice:(lines=>lines.length?lines:undefined)([...wordNotes(memory.notes,'en'),...advise(data,{unbound})])};
     }
     async function handle(msg){
         const {id,method,params={}}=msg??{};

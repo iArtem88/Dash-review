@@ -44,7 +44,8 @@ const expected={
         line:'File "seed.php" refused: possible secret on line 3 (the value looks like a credential). The operator lifts a false positive: --allow-secret-like or DASH_REVIEW_ALLOW_SECRET_LIKE',
         symbol:'result[1] · after · The declaration was not found in the selected file version. Check symbol and the side of the comparison. This version of the file declares: canCancel.',
         many:'21 files selected, at most 20 allowed. Shorten the list',
-        field:'Invalid v1 story · / · extra',
+        field:'Invalid v1 story · / · the field "extra" is not known here',
+        oneOf:'one of these is expected',
         junit:'JUnit · line 1, column 20 · a DOCTYPE declaration is forbidden',
         nested:'JUnit · line 2, column 1 · element testsuites inside testsuite · allowed: properties, system-err, system-out, testcase, testsuite',
         doctor:[/^[✓·✗] System: /,/Node\.js \d/,/Git at \/usr\/bin\/git/,/dash-review setup voice|Voice: /,/^✓ Data: /],
@@ -67,7 +68,8 @@ const expected={
         line:'Файл «seed.php» відхилено: можливий секрет у рядку 3 (значення схоже на облікові дані). Хибне спрацювання знімає оператор: --allow-secret-like або DASH_REVIEW_ALLOW_SECRET_LIKE',
         symbol:'result[1] · після · Оголошення не знайдено у вибраній версії файлу. Перевірте symbol і сторону порівняння. У цій версії файлу оголошено: canCancel.',
         many:'Вибрано 21 файл, дозволено не більше ніж 20. Скоротіть список',
-        field:'Некоректний сценарій v1 · / · extra',
+        field:'Некоректний сценарій v1 · / · поле «extra» тут невідоме',
+        oneOf:'очікується одне зі значень',
         junit:'JUnit · рядок 1, позиція 20 · оголошення DOCTYPE заборонене',
         nested:'JUnit · рядок 2, позиція 1 · елемент testsuites усередині testsuite · дозволені properties, system-err, system-out, testcase, testsuite',
         doctor:[/^[✓·✗] Система: /,/Node\.js \d/,/Git у \/usr\/bin\/git/,/dash-review setup voice|Голос: /,/^✓ Дані: /],
@@ -105,7 +107,7 @@ for(const lang of ['en','uk']) {
         write({extra:1});
         fail(words.field,'validate','story.json','--repo',repo);
         write({lang:'de'});
-        fail(words.field.replace('/ · extra','/lang · enum'),'validate','story.json','--repo',repo);
+        fail(words.field.replace(/ · \/ · .*$/,' · lang · '+words.oneOf+': en, ru, uk'),'validate','story.json','--repo',repo);
         writeFileSync(join(dir,'report.xml'),'<!DOCTYPE testsuite><testsuite><testcase classname="Orders" name="cancel"/></testsuite>');
         fail(words.junit,'junit','report.xml','--revision',revision,'--observed-at',observedAt);
     });

@@ -135,7 +135,10 @@ export function summaryTools(data,icon,escape) {
                 (unexplained.total?'<section><h2>'+t('summary.unexplained.title')+' · '+escape(unexplained.total)+'</h2><p>'+t(data.worktree?'summary.unexplained.worktree':'summary.unexplained.hint')+'</p><ul class="sumFiles">'+
                     unexplained.paths.map(path=>'<li><button data-file="'+escape(path)+'">'+icon('file')+'<span>'+escape(path)+'</span><em>'+escape(status[path]??'')+'</em></button></li>').join('')+'</ul>'+
                     (hidden?'<p>'+t('summary.unexplained.more',{count:hidden})+'</p>':'')+'</section>':'')+
-                (checks.length?'<section id="sumChecks"><h2>'+escape(checkSummary(checks).label)+'</h2><p>'+t('checks.help')+'</p>'+checksView(checks,escape)+'</section>':'')+'</div>';
+                (checks.length||counts.unboundFailed?'<section id="sumChecks">'+(checks.length?'<h2>'+escape(checkSummary(checks).label)+'</h2><p>'+t('checks.help')+'</p>':'')+
+                    // The report had more failing tests than the walkthrough shows: their number is known, their names are not kept.
+                    (counts.unboundFailed?'<p class="sumUnbound">'+icon('cross')+'<b>'+escape(t('summary.unbound',{count:counts.unboundFailed}))+'.</b> '+t('summary.unbound.help')+'</p>':'')+
+                    (checks.length?checksView(checks,escape):'')+'</section>':'')+'</div>';
         }
     };
 }

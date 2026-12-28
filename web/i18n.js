@@ -146,6 +146,8 @@ const en = {
     'summary.outside': {one: '{count} chapter outside the agreed criteria', other: '{count} chapters outside the agreed criteria'},
     'summary.outsideFailed': {one: '{count} failing check outside the criteria', other: '{count} failing checks outside the criteria'},
     'summary.unexplained': {one: '{count} changed file is not explained', other: '{count} changed files are not explained'},
+    'summary.unbound': {one: '{count} failing test of the report is not shown', other: '{count} failing tests of the report are not shown'},
+    'summary.unbound.help': 'The test report passed to the builder holds failing tests that no chapter of this walkthrough shows. Ask the author about them.',
     'summary.status.confirmed': 'Confirmed by a test',
     'summary.status.failed': 'Check failed',
     'summary.status.differs': 'Differs from the task',
@@ -603,6 +605,8 @@ const ru = {
         one: '{count} изменённый файл не объяснён', few: '{count} изменённых файла не объяснены',
         many: '{count} изменённых файлов не объяснены', other: '{count} изменённого файла не объяснены'
     },
+    'summary.unbound': {one: '{count} непрошедший тест отчёта не показан', few: '{count} непрошедших теста отчёта не показаны', many: '{count} непрошедших тестов отчёта не показаны', other: '{count} непрошедшего теста отчёта не показаны'},
+    'summary.unbound.help': 'В отчёте о тестах, переданном сборщику, есть непрошедшие тесты, которых нет ни в одной главе разбора. Спросите о них автора.',
     'summary.status.confirmed': 'Подтверждено тестом',
     'summary.status.failed': 'Проверка не прошла',
     'summary.status.differs': 'Расходится с задачей',
@@ -1054,6 +1058,8 @@ const uk = {
         one: '{count} змінений файл не пояснено', few: '{count} змінені файли не пояснено',
         many: '{count} змінених файлів не пояснено', other: '{count} зміненого файлу не пояснено'
     },
+    'summary.unbound': {one: '{count} непройдений тест звіту не показано', few: '{count} непройдені тести звіту не показано', many: '{count} непройдених тестів звіту не показано', other: '{count} непройденого тесту звіту не показано'},
+    'summary.unbound.help': 'У звіті про тести, переданому складальнику, є непройдені тести, яких немає в жодному розділі розбору. Запитайте про них автора.',
     'summary.status.confirmed': 'Підтверджено тестом',
     'summary.status.failed': 'Перевірка не пройшла',
     'summary.status.differs': 'Розходиться із задачею',

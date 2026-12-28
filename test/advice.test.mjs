@@ -39,3 +39,9 @@ test('with a report in play, criteria that no passing test confirms are named',(
     assert.match(advise(data({...outcome,criteria:criteria(['confirmed','confirmed','unverified']),counts:counts({confirmed:2,unverified:1})},
         [{origin:'imported',status:'passed'}]))[0],/^Criterion 3 has no passing test bound/);
 });
+
+test('failing tests of the report that the story shows nowhere are named to the author',()=>{
+    const outcome={criteria:criteria(['confirmed','confirmed','confirmed']),outside:[],unexplained:{total:0,paths:[]},counts:counts({confirmed:3})};
+    const lines=advise(data(outcome,[{origin:'imported',status:'passed'}]),{unbound:['Suite::a','Suite::b']});
+    assert.deepEqual(lines,['2 failing tests of the report are bound to no chapter: "Suite::a", "Suite::b". Bind the ones that belong to a criterion; show the rest with `check` and `criterion: null`, or tell the user why they fail.']);
+});

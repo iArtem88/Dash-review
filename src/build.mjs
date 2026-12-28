@@ -20,7 +20,11 @@ export function buildStory(story,{repo,media,worktree=false,narration,evidence,a
     const git = snapshot({repo,base,head,paths,worktree,allowSecretLike});
     if (pinned && head!==git.head)
         throw Error(t('build.stale'));
-    const report=story.checks?.some(c=>c.ref)?readEvidence(evidence):undefined;
+    // The report binds the checks the story names. Without any it is still read, only to count the failing tests
+    // that the walkthrough does not show; then a report that cannot be read is no reason to stop.
+    let report;
+    if (story.checks?.some(c=>c.ref)) report=readEvidence(evidence);
+    else try { report=readEvidence(evidence); } catch { report=undefined; }
     return compileStory(story,git,media,narration,report);
 }
 

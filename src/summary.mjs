@@ -19,7 +19,7 @@ function judge(chapters, checks) {
 
 // `steps`, `files` and `checks` are the compiled ones, `changes` comes from the snapshot.
 // Chapters are named by their zero-based index in steps.result. Without result chapters there is nothing to sum up.
-export function summarize({steps, files, changes, checks}) {
+export function summarize({steps, files, changes, checks, unbound = 0}) {
     if (!steps.result.length) return undefined;
     const byRef = new Map(checks.filter(check => check.ref).map(check => [check.ref, check]));
     const agreed = steps.brief.length > 0;
@@ -39,7 +39,7 @@ export function summarize({steps, files, changes, checks}) {
     const counts = {criteria: criteria.filter(item => item.status !== 'context').length};
     for (const status of statuses) counts[status] = criteria.filter(item => item.status === status).length;
     Object.assign(counts, {outside: outside.length, outsideFailed: outside.filter(item => item.status === 'failed').length,
-        unexplained: rest.length});
+        unexplained: rest.length, unboundFailed: unbound});
     return {criteria, outside, unexplained: {total: rest.length, paths: rest.slice(0, maxListed)}, counts};
 }
 
@@ -55,7 +55,7 @@ export function verdictLine(counts, lang) {
     const head = counts.criteria ? t('summary.criteria', {count: counts.criteria}, lang) + ': ' + parts.join(', ')
         : t('summary.noCriteria', {}, lang);
     return [head, ...say('summary.outside', counts.outside), ...say('summary.outsideFailed', counts.outsideFailed),
-        ...say('summary.unexplained', counts.unexplained)].join(' · ');
+        ...say('summary.unexplained', counts.unexplained), ...say('summary.unbound', counts.unboundFailed)].join(' · ');
 }
 
 const labels = {failed: 'summary.isFailed', differs: 'summary.isDiffers', partial: 'summary.isPartial',

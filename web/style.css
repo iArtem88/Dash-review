@@ -421,3 +421,7 @@ kbd{display:inline-block;min-width:25px;text-align:center;font:11px var(--mono);
 @container article (width<505px){.toolbar:has(#codeTools:not([hidden])) #crumbs{flex-basis:calc(100% - 44px)}}
 
 .helpVersion{margin:14px 0 0;font-size:12px;opacity:.6}
+
+.sumUnbound{margin:10px 0 14px}
+.sumUnbound b{font-weight:650;color:var(--bad)}
+.sumUnbound svg{color:var(--bad);margin-right:8px;vertical-align:-3px}

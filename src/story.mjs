@@ -4,7 +4,7 @@ import Ajv from 'ajv';
 import {parseJson} from './input.mjs';
 import {checkSecrets} from './git.mjs';
 import {createResolver} from './symbols.mjs';
-import {bindChecks} from './evidence.mjs';
+import {bindChecks,unboundFailures} from './evidence.mjs';
 import {summarize} from './summary.mjs';
 import {openMedia} from './media.mjs';
 import {prepare,mix} from './clips.mjs';
@@ -18,11 +18,23 @@ const requireValue = (condition, message) => { if (!condition) throw Error(messa
 
 export function parseStory(bytes) {
     requireValue(bytes.byteLength <= 512 * 1024, () => t('story.tooLarge'));
-    const story = parseJson(bytes,{onText:checkSecrets});
+    let story = parseJson(bytes,{onText:checkSecrets});
+    // The arguments of the publishing tool wrap the story as {"story": …}. A file saved that way is taken as the story.
+    if (story && typeof story === 'object' && !Array.isArray(story) && Object.keys(story).join() === 'story' &&
+        story.story && typeof story.story === 'object') story = story.story;
     if (!valid(story)) {
-        const error = valid.errors[0];
-        const field = error.params.missingProperty || error.params.additionalProperty || error.keyword;
-        throw Error(t('story.invalid', {path:error.instancePath || '/', field:field.slice(0,80).replace(/[\x00-\x1f]/g,'')}));
+        // Say it in words: which field is missing or unknown, or what the place expects.
+        const error = valid.errors.find(item => ['required','additionalProperties'].includes(item.keyword)) ?? valid.errors[0];
+        const clean = value => String(value).slice(0,80).replace(/[\x00-\x1f]/g,'');
+        // Chapters are counted from one everywhere else in the messages: /result/0/line becomes result[1].line.
+        const path = clean(error.instancePath.split('/').slice(1).map(part => /^\d+$/.test(part) ? '[' + (Number(part)+1) + ']' : '.' + part)
+            .join('').replace(/^\./,'') || '/');
+        const what = error.keyword === 'required' ? t('story.fieldMissing', {field:clean(error.params.missingProperty)})
+            : error.keyword === 'additionalProperties' ? t('story.fieldUnknown', {field:clean(error.params.additionalProperty)})
+            : error.keyword === 'enum' ? t('story.fieldOneOf', {values:error.params.allowedValues.map(clean).join(', ')})
+            : error.keyword === 'type' ? t('story.fieldType', {type:clean([].concat(error.params.type).join(', '))})
+            : clean(error.keyword);
+        throw Error(t('story.invalid', {path, field:what}));
     }
     return story;
 }
@@ -140,5 +152,5 @@ export function compileStory(story, snapshot, mediaDir, narration, evidence) {
     // `engine` says which version built the file. It is not part of the id: the same story stays the same walkthrough.
     return {id,engine:version,lang,project,title,task:task || project,source:source || t('story.noSource',{},lang),usage,
         base,head,worktree:snapshot.worktree,paths,sources,changes,checks,files,steps,summary,
-        outcome:summarize({steps,files,changes,checks}),voices,screens:media.screens};
+        outcome:summarize({steps,files,changes,checks,unbound:unboundFailures(story,head,evidence).length}),voices,screens:media.screens};
 }

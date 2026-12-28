@@ -44,6 +44,19 @@ export function describeCheck(check,lang=language()) {
     return t('check.'+check.status,{scope:check.scope},lang);
 }
 
+// The names for the author of a story: read from the report again, quietly, outside the walkthrough.
+export function unboundNames(story,head,path) {
+    try { return unboundFailures(story,head,readEvidence(path)); } catch { return []; }
+}
+
+// Tests of the report for this very revision that failed and that the story binds to nothing. Their number goes into
+// the summary; their names stay out of the walkthrough and are given only to the author, who can read the report anyway.
+export function unboundFailures(story,head,evidence) {
+    if(!evidence || evidence.revision!==head)return [];
+    const bound=new Set((story.checks??[]).map(c=>c.ref));
+    return [...evidence.tests].filter(([id,test])=>['failed','error'].includes(test.status) && !bound.has(id)).map(([,test])=>test.scope);
+}
+
 // Only caller-selected test IDs and matching scopes may enter a review.
 export function bindChecks(story,head,evidence) {
     const byId=new Map();

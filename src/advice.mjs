@@ -6,7 +6,7 @@ import {ordinal} from './summary.mjs';
 const maxLines = 6, maxNames = 5;
 const quote = text => '"' + String(text).replace(/[\x00-\x1f"]/g, ' ').slice(0, 80) + '"';
 
-export function advise(data) {
+export function advise(data, {unbound = []} = {}) {
     const outcome = data.outcome;
     // A walkthrough built without an author has nobody to advise.
     if (!outcome || outcome.automatic) return [];
@@ -25,6 +25,10 @@ export function advise(data) {
     const imported = data.checks.some(check => check.origin === 'imported');
     if (judged && !imported) lines.push('Nothing is confirmed by a test. If a JUnit report for this exact revision exists, ' +
         'convert it with `dash-review junit` and bind tests through `checks` and chapters with `check`. Never describe a criterion as verified without it.');
+    if (unbound.length) lines.push(unbound.length + ' failing ' + (unbound.length === 1 ? 'test' : 'tests') + ' of the report ' +
+        (unbound.length === 1 ? 'is' : 'are') + ' bound to no chapter: ' + unbound.slice(0, maxNames).map(quote).join(', ') +
+        (unbound.length > maxNames ? ' and ' + (unbound.length - maxNames) + ' more' : '') +
+        '. Bind the ones that belong to a criterion; show the rest with `check` and `criterion: null`, or tell the user why they fail.');
     const bare = criteria.map((item, index) => ({...item, index})).filter(item => item.status === 'unverified');
     if (imported && bare.length) lines.push((bare.length === 1 ? 'Criterion ' : 'Criteria ') +
         bare.slice(0, maxNames).map(item => ordinal(data.steps.brief, item.index)).join(', ') +

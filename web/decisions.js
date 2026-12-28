@@ -143,6 +143,7 @@ export function verdict(counts, t) {
     if (counts.outside) line.push(t('summary.outside', {count: counts.outside}));
     if (counts.outsideFailed) line.push(t('summary.outsideFailed', {count: counts.outsideFailed}));
     if (counts.unexplained) line.push(t('summary.unexplained', {count: counts.unexplained}));
+    if (counts.unboundFailed) line.push(t('summary.unbound', {count: counts.unboundFailed}));
     return line.join(' · ');
 }
 

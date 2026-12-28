@@ -50,7 +50,7 @@ test('a criterion takes the most severe status that applies',()=>{
     assert.deepEqual(data.outcome.criteria[1].chapters,[2,3,4]);
     assert.deepEqual(data.outcome.criteria[4].chapters,[]);
     assert.deepEqual(data.outcome.counts,{criteria:7,failed:2,differs:1,partial:1,missing:1,unverified:1,confirmed:1,
-        outside:0,outsideFailed:0,unexplained:3});
+        outside:0,outsideFailed:0,unexplained:3,unboundFailed:0});
     // "done" is the default and is not carried into the walkthrough.
     assert.equal(data.steps.result[10].verdict,undefined);
     assert.equal(data.steps.result[2].verdict,'differs');
@@ -130,7 +130,9 @@ test('the verdict sentence is the same in the engine and in the viewer, in every
         {criteria:1,confirmed:0,failed:0,differs:1,partial:0,missing:0,unverified:0,outside:1,outsideFailed:1,unexplained:1},
         {criteria:5,confirmed:0,failed:0,differs:2,partial:0,missing:2,unverified:1,outside:5,outsideFailed:2,unexplained:5},
         {criteria:22,confirmed:21,failed:0,differs:0,partial:0,missing:0,unverified:1,outside:2,outsideFailed:0,unexplained:21},
-        {criteria:0,confirmed:0,failed:0,differs:0,partial:0,missing:0,unverified:0,outside:3,outsideFailed:0,unexplained:0}
+        {criteria:0,confirmed:0,failed:0,differs:0,partial:0,missing:0,unverified:0,outside:3,outsideFailed:0,unexplained:0},
+        {criteria:2,confirmed:1,failed:0,differs:0,partial:0,missing:0,unverified:1,outside:0,outsideFailed:0,unexplained:0,unboundFailed:1},
+        {criteria:2,confirmed:2,failed:0,differs:0,partial:0,missing:0,unverified:0,outside:0,outsideFailed:0,unexplained:1,unboundFailed:5}
     ];
     try {
         for(const lang of languages) for(const counts of samples) {
@@ -186,7 +188,7 @@ test('validate prints the counters of the summary',t=>{
     const done=spawnSync(process.execPath,[fileURLToPath(new URL('../src/cli.mjs',import.meta.url)),'validate',input,'--repo',repo],{encoding:'utf8'});
     assert.equal(done.status,0,done.stderr);
     assert.deepEqual(JSON.parse(done.stdout).outcome,{criteria:2,failed:0,differs:0,partial:0,missing:0,unverified:2,confirmed:0,
-        outside:0,outsideFailed:0,unexplained:0});
+        outside:0,outsideFailed:0,unexplained:0,unboundFailed:0});
 });
 
 test('the viewer marks chapters that need attention and escapes what it draws',()=>{
@@ -245,4 +247,29 @@ test('the text for the agent keeps what the author wrote next to a verdict, also
     // A verdict without words of its own adds nothing: the chapter text is not a caveat.
     const plain=compile({brief:[criterion(1)],result:[chapter(1,{verdict:'partial'})]});
     assert.equal(summaryText(plain).split('\n')[1],'1. Критерий 1 — Partly done');
+});
+
+test('failing tests of the report that the story binds to nothing are counted, and their names stay out of the walkthrough',()=>{
+    // The report holds four tests that did not pass cleanly: failed and error count, skipped does not.
+    const bound=compile({brief:[criterion(1)],checks:[checks[0]],result:[chapter(1),checked(1,'passed')]},report());
+    assert.equal(bound.outcome.counts.unboundFailed,2);
+    assert.match(summaryText(bound),/^1 criterion: 1 confirmed by a test · .* · 2 failing tests of the report are not shown$/m);
+    assert.doesNotMatch(JSON.stringify(bound),/Suite::failed|Suite::error/);
+    // Binding them, anywhere, makes them shown. A report for another revision says nothing about this one.
+    const all=compile({brief:[criterion(1)],checks:checks.slice(0,3),result:[chapter(1),checked(1,'passed'),checked(null,'failed'),checked(null,'error')]},report());
+    assert.equal(all.outcome.counts.unboundFailed,0);
+    assert.equal(compile({brief:[criterion(1)],checks:[checks[0]],result:[chapter(1),checked(1,'passed')]},report(base)).outcome.counts.unboundFailed,0);
+    // A story without checks still learns the number.
+    assert.equal(compile({brief:[criterion(1)],result:[chapter(1)]},report()).outcome.counts.unboundFailed,2);
+});
+
+test('a story that breaks the format is refused in words, with chapters counted from one, and the tool wrapper is accepted',()=>{
+    const story={version:1,lang:'en',project:'P',title:'T',base,head,files:['a.js'],result:[chapter(null)]};
+    const refusal=change=>{try{parseStory(bytes(change(structuredClone(story))));return 'accepted'}catch(error){return error.message}};
+    assert.equal(refusal(s=>({story:s})),'accepted');
+    assert.match(refusal(s=>{delete s.project;return s}),/ · \/ · нет обязательного поля «project»$/);
+    assert.match(refusal(s=>({...s,extra:1})),/ · \/ · поле «extra» здесь неизвестно$/);
+    assert.match(refusal(s=>{s.result[0].verdict='almost';return s}),/ · result\[1\]\.verdict · ожидается одно из значений: done, partial, differs$/);
+    assert.match(refusal(s=>{s.result[0].line='3';return s}),/ · result\[1\]\.line · ожидается значение типа integer$/);
+    assert.match(refusal(s=>{s.result[0].tabs=[{path:'a.js',line:1,color:'red'}];return s}),/ · result\[1\]\.tabs\[1\] · поле «color» здесь неизвестно$/);
 });
