@@ -94,3 +94,19 @@ test('opens the built file with the system opener when there is a display',{skip
     while(!existsSync(log)&&Date.now()<until)spawnSync(process.execPath,['-e','setTimeout(()=>{},100)']);
     assert.equal(readFileSync(log,'utf8').trim(),join(dir,'library','demo-en.html'));
 });
+
+test('the summary command prints the Markdown of a built walkthrough, by path or by its name in the library',{skip:!unix},t=>{
+    const dir=sandbox(t),env={...process.env,DASH_REVIEW_HOME:dir,DASH_REVIEW_DOCKER:'0',DASH_REVIEW_NO_OPEN:'1'};
+    const run=(...args)=>spawnSync(process.execPath,[join(packageRoot,'src/cli.mjs'),...args],{encoding:'utf8',env,cwd:dir});
+    assert.equal(run('--lang','en','demo','--no-voice').status,0);
+    const byName=run('summary','demo-en'),byPath=run('summary',join(dir,'library','demo-en.html'));
+    assert.equal(byName.status,0,byName.stderr);
+    assert.equal(byName.stdout,byPath.stdout);
+    assert.match(byName.stdout,/^## Summary: Free shipping from 100 credits\n\nCorner Shop · SHOP-17 · revisions `[a-f0-9]{7}` → `[a-f0-9]{7}`\n\n\*\*3 criteria: 1 confirmed by a test, 1 with a failing check, 1 partly done\*\*/);
+    assert.match(byName.stdout,/- \*\*3\. The form says how much is missing\*\* — Partly done\n  - Author’s caveat: Nobody passes this property yet\./);
+    assert.match(byName.stdout,/### Failing checks · 1/);
+    // The text follows the language of the walkthrough, not of the operator, and holds no path of this machine.
+    assert.doesNotMatch(byName.stdout,new RegExp(dir.replaceAll('/','\\/')));
+    const missing=run('--lang','en','summary','nothing');
+    assert.equal(missing.status,1);
+});

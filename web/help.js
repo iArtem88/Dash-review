@@ -28,7 +28,9 @@ export function helpPanel({icon,summary,agent,served,editor,engine}) {
         status('half','partial',t('summary.status.partial'),t('help.status.partial'))+
         status('differ','differs',t('summary.status.differs'),t('help.status.differs'))+
         status('cross','failed',t('summary.status.failed'),t('help.status.failed'))+
-        status('dash','missing',t('summary.status.missing'),t('help.status.missing'))+'</ul></section>':'')+
+        status('dash','missing',t('summary.status.missing'),t('help.status.missing'))+'</ul>'+
+        // The developer's own decisions: what they are for and where they are kept.
+        '<h3>'+t('help.accept')+'</h3><p>'+t('help.accept.text')+(agent?' '+t('help.accept.agent'):'')+'</p></section>':'')+
         // The version of the engine that built this file, when the file says so. It is a fixed pattern, not free text.
         (/^\d+\.\d+\.\d+[\w.-]*$/.test(engine??'')?'<p class="helpVersion">Dash Review '+engine+'</p>':'');
 }

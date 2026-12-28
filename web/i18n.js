@@ -166,6 +166,72 @@ const en = {
     'summary.unexplained.more': '… and {count} more',
     'summary.automatic': 'Built without an author: a chapter is linked to a criterion only when the criterion names its file. Nobody judged whether the criteria are met.',
 
+    // Decisions of the developer in the Summary and the texts that hand them on (web/decisions.js)
+    'accept.col': 'Your decision',
+    'accept.accept': 'Accept',
+    'accept.rework': 'Needs work',
+    'accept.state.accepted': 'Accepted',
+    'accept.state.rework': 'Needs work',
+    'accept.state.none': 'Undecided',
+    'accept.state.despite': 'Accepted despite a problem',
+    'accept.group': 'Your decision on “{title}”',
+    'accept.note': 'Note',
+    'accept.note.add': 'Add a note',
+    'accept.note.for': 'Note on “{title}”',
+    'accept.note.rework': 'What has to change',
+    'accept.note.accepted': 'A short note, if needed',
+    'accept.line': 'Accepted {accepted} of {total}',
+    'accept.line.rework': {one: '{count} needs work', other: '{count} need work'},
+    'accept.line.despite': '{count} accepted despite a problem',
+    'accept.line.outside': 'outside the criteria: accepted {accepted} of {total}',
+    'accept.copy': 'Copy summary',
+    'accept.clear': 'Clear decisions',
+    'accept.undo': 'Undo',
+    'accept.cleared': 'The decisions are cleared.',
+    'accept.md.caveat': 'Author’s caveat',
+    'agreement.revised': 'The task was shown again on {date}, after the first result.',
+    'accept.carried': {one: '{count} decision carried over from the previous build of this task.', other: '{count} decisions carried over from the previous build of this task.'},
+    'accept.carried.dropped': {one: '{count} was not carried over: its status has changed, please look again.', other: '{count} were not carried over: their status has changed, please look again.'},
+    'accept.copied': 'Copied as Markdown. Paste it into a merge request or a task comment.',
+    'accept.copyManually': 'The browser did not allow copying. Copy the selected text by hand.',
+    'accept.copy.text': 'The summary as Markdown',
+    'accept.volatile': 'Browser storage is unavailable. The decisions last until the page is reloaded.',
+    'accept.send.empty': 'Nothing to send yet. Accept a criterion or mark it as needing work first.',
+    'accept.sent.sending': 'Sending the decisions…',
+    'accept.sent.queued': 'The decisions are queued. Ask the agent to pick up the questions if it is not waiting for them now.',
+    'accept.sent.received': 'The agent has the decisions. Its reply will appear in the discussion.',
+    'accept.sent.answered': 'The agent replied to the decisions.',
+    'accept.sent.offline': 'The connection dropped. Press “Send to agent” once more.',
+    'accept.sent.rejected': 'The local server did not take the text: it is too long or looks like it holds a secret. Use “Copy summary” instead.',
+    'accept.sent.stale': 'The decisions have changed since they were sent.',
+    'accept.sent.open': 'Open the discussion',
+    'accept.thread': 'Decisions on the walkthrough',
+    'accept.revisions': 'revisions {base} → {head}',
+    'accept.md.line': 'Developer’s decisions: {line}',
+    'accept.md.failing': 'Failing checks',
+    'accept.msg.walkthrough': 'Walkthrough: {name} · revisions {base} → {head}',
+    'accept.msg.criterion': 'Criterion {n}',
+    'accept.msg.chapter': 'Outside the criteria, result chapter {n}',
+    'accept.msg.ask': 'These are my decisions on the walkthrough, not permission to change code. Summarise them for me and ask before changing anything.',
+    'agreement.same': 'The criteria are the ones shown before development, {date}.',
+    'agreement.same.undated': 'The criteria are the ones shown before development.',
+    'agreement.changed': 'The criteria differ from the ones shown before development, {date}.',
+    'agreement.changed.undated': 'The criteria differ from the ones shown before development.',
+    'agreement.none': 'The task was not shown before development: the criteria were recorded together with the result.',
+    'agreement.kind.added': 'added',
+    'agreement.kind.removed': 'removed',
+    'agreement.kind.reworded': 'reworded',
+    'agreement.was': 'was: {text}',
+    'previous.was': 'was: {status}',
+    'previous.changed': {
+        one: '{count} criterion changed its status since the previous build, {date}.',
+        other: '{count} criteria changed their status since the previous build, {date}.'
+    },
+    'previous.changed.undated': {
+        one: '{count} criterion changed its status since the previous build.',
+        other: '{count} criteria changed their status since the previous build.'
+    },
+
     // History
     'history.library': 'Whole library',
     'history.others': 'Other walkthroughs',
@@ -357,6 +423,9 @@ const en = {
     'help.status.differs': 'The author marked the chapter as differing from the task.',
     'help.status.failed': 'A test tied to the criterion failed or stopped with an error.',
     'help.status.missing': 'No result chapter is linked to the criterion.',
+    'help.accept': 'Your decisions',
+    'help.accept.text': 'In the Summary you accept a criterion or send it back for more work, with a short note. “Copy summary” gives Markdown for a merge request or a task comment. The decisions are kept in this browser only and are never written into the file.',
+    'help.accept.agent': '“Send to agent” passes them to the agent session. Its reply appears in the discussion.',
     'hint.first': 'New here? Space plays the walkthrough, ← and → move between chapters, Q asks about the place you are looking at.',
     'hint.more': 'All tips',
     'hint.close': 'Got it',
@@ -554,6 +623,76 @@ const ru = {
     'summary.unexplained.more': '… и ещё {count}',
     'summary.automatic': 'Собрано без автора: глава связана с критерием, только если в его тексте назван её файл. Выполнение критериев никто не оценивал.',
 
+    // Decisions of the developer in the Summary and the texts that hand them on (web/decisions.js)
+    'accept.col': 'Ваше решение',
+    'accept.accept': 'Принять',
+    'accept.rework': 'На доработку',
+    'accept.state.accepted': 'Принято',
+    'accept.state.rework': 'На доработку',
+    'accept.state.none': 'Не решено',
+    'accept.state.despite': 'Принято несмотря на проблему',
+    'accept.group': 'Ваше решение по «{title}»',
+    'accept.note': 'Заметка',
+    'accept.note.add': 'Добавить заметку',
+    'accept.note.for': 'Заметка к «{title}»',
+    'accept.note.rework': 'Что нужно изменить',
+    'accept.note.accepted': 'Короткая заметка, если нужна',
+    'accept.line': 'Принято {accepted} из {total}',
+    'accept.line.rework': '{count} на доработку',
+    'accept.line.despite': '{count} принято несмотря на проблему',
+    'accept.line.outside': 'вне критериев: принято {accepted} из {total}',
+    'accept.copy': 'Скопировать итог',
+    'accept.clear': 'Сбросить решения',
+    'accept.undo': 'Вернуть',
+    'accept.cleared': 'Решения сброшены.',
+    'accept.md.caveat': 'Оговорка автора',
+    'agreement.revised': 'Задача показана заново {date}, уже после первого результата.',
+    'accept.carried': {one: 'С прошлой сборки этой задачи перенесено {count} решение.', few: 'С прошлой сборки этой задачи перенесено {count} решения.', many: 'С прошлой сборки этой задачи перенесено {count} решений.', other: 'С прошлой сборки этой задачи перенесено {count} решения.'},
+    'accept.carried.dropped': {one: 'Не перенесено {count}: статус изменился, посмотрите ещё раз.', few: 'Не перенесено {count}: статус изменился, посмотрите ещё раз.', many: 'Не перенесено {count}: статус изменился, посмотрите ещё раз.', other: 'Не перенесено {count}: статус изменился, посмотрите ещё раз.'},
+    'accept.copied': 'Скопировано в формате Markdown. Вставьте в запрос на слияние или в комментарий к задаче.',
+    'accept.copyManually': 'Браузер не разрешил копирование. Скопируйте выделенный текст вручную.',
+    'accept.copy.text': 'Итог в формате Markdown',
+    'accept.volatile': 'Хранилище браузера недоступно. Решения сохранятся до обновления страницы.',
+    'accept.send.empty': 'Отправлять пока нечего. Сначала примите критерий или верните его на доработку.',
+    'accept.sent.sending': 'Отправляем решения…',
+    'accept.sent.queued': 'Решения в очереди. Попросите агента забрать вопросы, если он сейчас не ждёт их.',
+    'accept.sent.received': 'Агент получил решения. Его ответ появится в обсуждении.',
+    'accept.sent.answered': 'Агент ответил на решения.',
+    'accept.sent.offline': 'Связь прервалась. Нажмите «Отправить агенту» ещё раз.',
+    'accept.sent.rejected': 'Локальный сервер не принял текст: он слишком длинный или похож на секрет. Воспользуйтесь кнопкой «Скопировать итог».',
+    'accept.sent.stale': 'После отправки решения изменились.',
+    'accept.sent.open': 'Открыть обсуждение',
+    'accept.thread': 'Решения по разбору',
+    'accept.revisions': 'ревизии {base} → {head}',
+    'accept.md.line': 'Решения разработчика: {line}',
+    'accept.md.failing': 'Непрошедшие проверки',
+    'accept.msg.walkthrough': 'Разбор: {name} · ревизии {base} → {head}',
+    'accept.msg.criterion': 'Критерий {n}',
+    'accept.msg.chapter': 'Вне критериев, глава результата {n}',
+    'accept.msg.ask': 'Это мои решения по разбору, а не разрешение менять код. Перескажи их мне и спроси, прежде чем что-то менять.',
+    'agreement.same': 'Критерии те же, что были показаны до разработки, {date}.',
+    'agreement.same.undated': 'Критерии те же, что были показаны до разработки.',
+    'agreement.changed': 'Критерии отличаются от показанных до разработки, {date}.',
+    'agreement.changed.undated': 'Критерии отличаются от показанных до разработки.',
+    'agreement.none': 'До разработки задачу не показывали: критерии записаны вместе с результатом.',
+    'agreement.kind.added': 'добавлен',
+    'agreement.kind.removed': 'убран',
+    'agreement.kind.reworded': 'переформулирован',
+    'agreement.was': 'было: {text}',
+    'previous.was': 'было: {status}',
+    'previous.changed': {
+        one: '{count} критерий сменил статус с предыдущей сборки, {date}.',
+        few: '{count} критерия сменили статус с предыдущей сборки, {date}.',
+        many: '{count} критериев сменили статус с предыдущей сборки, {date}.',
+        other: '{count} критерия сменили статус с предыдущей сборки, {date}.'
+    },
+    'previous.changed.undated': {
+        one: '{count} критерий сменил статус с предыдущей сборки.',
+        few: '{count} критерия сменили статус с предыдущей сборки.',
+        many: '{count} критериев сменили статус с предыдущей сборки.',
+        other: '{count} критерия сменили статус с предыдущей сборки.'
+    },
+
     'history.library': 'Вся библиотека',
     'history.others': 'Другие разборы',
     'history.local': 'Другие разборы появятся здесь, если открыть страницу через локальный сервер: dash-review serve',
@@ -736,6 +875,9 @@ const ru = {
     'help.status.differs': 'Автор отметил, что глава расходится с задачей.',
     'help.status.failed': 'Тест, привязанный к критерию, не прошёл или завершился ошибкой.',
     'help.status.missing': 'С критерием не связана ни одна глава результата.',
+    'help.accept': 'Ваши решения',
+    'help.accept.text': 'В «Итоге» можно принять критерий или вернуть его на доработку, добавив короткую заметку. «Скопировать итог» даёт текст в формате Markdown для запроса на слияние или комментария к задаче. Решения хранятся только в этом браузере и в файл не записываются.',
+    'help.accept.agent': '«Отправить агенту» передаёт их в сессию агента. Ответ появится в обсуждении.',
     'hint.first': 'Впервые здесь? Пробел запускает разбор, ← и → переключают главы, Q задаёт вопрос о месте, на которое вы смотрите.',
     'hint.more': 'Все подсказки',
     'hint.close': 'Понятно',
@@ -932,6 +1074,76 @@ const uk = {
     'summary.unexplained.more': '… і ще {count}',
     'summary.automatic': 'Зібрано без автора: розділ пов’язано з критерієм, лише якщо в його тексті названо файл розділу. Виконання критеріїв ніхто не оцінював.',
 
+    // Decisions of the developer in the Summary and the texts that hand them on (web/decisions.js)
+    'accept.col': 'Ваше рішення',
+    'accept.accept': 'Прийняти',
+    'accept.rework': 'На доопрацювання',
+    'accept.state.accepted': 'Прийнято',
+    'accept.state.rework': 'На доопрацювання',
+    'accept.state.none': 'Не вирішено',
+    'accept.state.despite': 'Прийнято попри проблему',
+    'accept.group': 'Ваше рішення щодо «{title}»',
+    'accept.note': 'Нотатка',
+    'accept.note.add': 'Додати нотатку',
+    'accept.note.for': 'Нотатка до «{title}»',
+    'accept.note.rework': 'Що потрібно змінити',
+    'accept.note.accepted': 'Коротка нотатка, якщо потрібна',
+    'accept.line': 'Прийнято {accepted} з {total}',
+    'accept.line.rework': '{count} на доопрацювання',
+    'accept.line.despite': '{count} прийнято попри проблему',
+    'accept.line.outside': 'поза критеріями: прийнято {accepted} з {total}',
+    'accept.copy': 'Скопіювати підсумок',
+    'accept.clear': 'Скинути рішення',
+    'accept.undo': 'Повернути',
+    'accept.cleared': 'Рішення скинуто.',
+    'accept.md.caveat': 'Застереження автора',
+    'agreement.revised': 'Задачу показано заново {date}, вже після першого результату.',
+    'accept.carried': {one: 'З попередньої збірки цієї задачі перенесено {count} рішення.', few: 'З попередньої збірки цієї задачі перенесено {count} рішення.', many: 'З попередньої збірки цієї задачі перенесено {count} рішень.', other: 'З попередньої збірки цієї задачі перенесено {count} рішення.'},
+    'accept.carried.dropped': {one: 'Не перенесено {count}: статус змінився, перегляньте ще раз.', few: 'Не перенесено {count}: статус змінився, перегляньте ще раз.', many: 'Не перенесено {count}: статус змінився, перегляньте ще раз.', other: 'Не перенесено {count}: статус змінився, перегляньте ще раз.'},
+    'accept.copied': 'Скопійовано у форматі Markdown. Вставте в запит на злиття або в коментар до завдання.',
+    'accept.copyManually': 'Браузер не дозволив копіювання. Скопіюйте виділений текст вручну.',
+    'accept.copy.text': 'Підсумок у форматі Markdown',
+    'accept.volatile': 'Сховище браузера недоступне. Рішення збережуться до оновлення сторінки.',
+    'accept.send.empty': 'Надсилати поки нічого. Спершу прийміть критерій або поверніть його на доопрацювання.',
+    'accept.sent.sending': 'Надсилаємо рішення…',
+    'accept.sent.queued': 'Рішення в черзі. Попросіть агента забрати питання, якщо він зараз на них не чекає.',
+    'accept.sent.received': 'Агент отримав рішення. Його відповідь з’явиться в обговоренні.',
+    'accept.sent.answered': 'Агент відповів на рішення.',
+    'accept.sent.offline': 'Зв’язок перервався. Натисніть «Надіслати агенту» ще раз.',
+    'accept.sent.rejected': 'Локальний сервер не прийняв текст: він задовгий або схожий на секрет. Скористайтеся кнопкою «Скопіювати підсумок».',
+    'accept.sent.stale': 'Після надсилання рішення змінилися.',
+    'accept.sent.open': 'Відкрити обговорення',
+    'accept.thread': 'Рішення щодо розбору',
+    'accept.revisions': 'ревізії {base} → {head}',
+    'accept.md.line': 'Рішення розробника: {line}',
+    'accept.md.failing': 'Непройдені перевірки',
+    'accept.msg.walkthrough': 'Розбір: {name} · ревізії {base} → {head}',
+    'accept.msg.criterion': 'Критерій {n}',
+    'accept.msg.chapter': 'Поза критеріями, розділ результату {n}',
+    'accept.msg.ask': 'Це мої рішення щодо розбору, а не дозвіл змінювати код. Перекажи їх мені та запитай, перш ніж щось змінювати.',
+    'agreement.same': 'Критерії ті самі, що були показані до розробки, {date}.',
+    'agreement.same.undated': 'Критерії ті самі, що були показані до розробки.',
+    'agreement.changed': 'Критерії відрізняються від показаних до розробки, {date}.',
+    'agreement.changed.undated': 'Критерії відрізняються від показаних до розробки.',
+    'agreement.none': 'До розробки завдання не показували: критерії записано разом із результатом.',
+    'agreement.kind.added': 'додано',
+    'agreement.kind.removed': 'прибрано',
+    'agreement.kind.reworded': 'переформульовано',
+    'agreement.was': 'було: {text}',
+    'previous.was': 'було: {status}',
+    'previous.changed': {
+        one: '{count} критерій змінив статус від попередньої збірки, {date}.',
+        few: '{count} критерії змінили статус від попередньої збірки, {date}.',
+        many: '{count} критеріїв змінили статус від попередньої збірки, {date}.',
+        other: '{count} критерію змінили статус від попередньої збірки, {date}.'
+    },
+    'previous.changed.undated': {
+        one: '{count} критерій змінив статус від попередньої збірки.',
+        few: '{count} критерії змінили статус від попередньої збірки.',
+        many: '{count} критеріїв змінили статус від попередньої збірки.',
+        other: '{count} критерію змінили статус від попередньої збірки.'
+    },
+
     'history.library': 'Уся бібліотека',
     'history.others': 'Інші розбори',
     'history.local': 'Інші розбори з’являться тут, якщо відкрити сторінку через локальний сервер: dash-review serve',
@@ -1114,6 +1326,9 @@ const uk = {
     'help.status.differs': 'Автор позначив, що розділ розходиться із задачею.',
     'help.status.failed': 'Тест, прив’язаний до критерію, не пройшов або завершився помилкою.',
     'help.status.missing': 'З критерієм не пов’язано жодного розділу результату.',
+    'help.accept': 'Ваші рішення',
+    'help.accept.text': 'У «Підсумку» можна прийняти критерій або повернути його на доопрацювання, додавши коротку нотатку. «Скопіювати підсумок» дає текст у форматі Markdown для запиту на злиття чи коментаря до завдання. Рішення зберігаються лише в цьому браузері й у файл не записуються.',
+    'help.accept.agent': '«Надіслати агенту» передає їх до сесії агента. Відповідь з’явиться в обговоренні.',
     'hint.first': 'Уперше тут? Пробіл запускає розбір, ← і → перемикають розділи, Q ставить питання про місце, на яке ви дивитеся.',
     'hint.more': 'Усі підказки',
     'hint.close': 'Зрозуміло',
@@ -1145,8 +1360,8 @@ export const dictionaries = {en, ru, uk};
 
 let current = 'en';
 const cache = new Map();
-function cached(kind, create) {
-    const key = kind + current;
+function cached(kind, code, create) {
+    const key = kind + code;
     if (!cache.has(key)) cache.set(key, create());
     return cache.get(key);
 }
@@ -1168,22 +1383,27 @@ export function setLanguage(code) {
 
 export const language = () => current;
 export const speechLanguage = () => speech[current];
-export const number = value => cached('number', () => new Intl.NumberFormat(current)).format(value);
+const numberIn = (code, value) => cached('number', code, () => new Intl.NumberFormat(code)).format(value);
+export const number = value => numberIn(current, value);
 
-export function t(key, params = {}) {
-    const own = Object.hasOwn(dictionaries[current], key);
-    let value = own ? dictionaries[current][key] : Object.hasOwn(en, key) ? en[key] : undefined;
+function word(code, key, params) {
+    const own = Object.hasOwn(dictionaries[code], key);
+    let value = own ? dictionaries[code][key] : Object.hasOwn(en, key) ? en[key] : undefined;
     if (value === undefined) return key;
     if (typeof value === 'object') {
         // Plural rules belong to the language the text was found in.
-        const rules = own ? cached('plural', () => new Intl.PluralRules(current)) : new Intl.PluralRules('en');
+        const rules = own ? cached('plural', code, () => new Intl.PluralRules(code)) : new Intl.PluralRules('en');
         value = value[rules.select(Number(params.count))] ?? value.other;
     }
     return value.replace(/\{(\w+)\}/g, (match, name) => {
         const item = params[name];
-        return item === undefined || item === null ? match : typeof item === 'number' ? number(item) : String(item);
+        return item === undefined || item === null ? match : typeof item === 'number' ? numberIn(code, item) : String(item);
     });
 }
+
+export const t = (key, params = {}) => word(current, key, params);
+// The same catalogue in one given language, whatever the page shows: for text that is built outside the viewer.
+export const translator = code => (key, params = {}) => word(languages.includes(code) ? code : 'en', key, params);
 
 const attributes = {tTitle: 'title', tPlaceholder: 'placeholder', tAria: 'aria-label', tAlt: 'alt'};
 

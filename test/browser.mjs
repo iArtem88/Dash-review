@@ -84,6 +84,18 @@ try {
     const {lang:bareLanguage,...barePlain}={...bare,voices:{v0:{...bare.voices.v0,label:'Fixture'}}};
     const resultOnly=await publish(barePlain,{dir:variants,name:'result-only'});
     const foreign=await publish({...plain,id:'9'.repeat(64),project:'Other'},{dir:variants,name:'other'});
+    // What the engine adds once it remembers the task: whether the criteria are the ones shown before development
+    // and what the status of a criterion was in the previous build. Here the fields are set by hand.
+    const shownAt='2026-12-20T09:30:00Z',previousAt='2026-12-22T15:05:00Z';
+    const former='Отмена до <img src=x onerror="alert(1)"> отгрузки';
+    const noticedData=structuredClone({...richPlain,id:'7'.repeat(64)});
+    noticedData.outcome.agreement={state:'changed',shownAt,changes:[{kind:'added',title:richPlain.steps.brief[1].label},
+        {kind:'reworded',title:richPlain.steps.brief[0].label,was:former},{kind:'removed',title:'Письмо покупателю'}]};
+    noticedData.outcome.criteria[0].was='unverified';noticedData.outcome.previousAt=previousAt;
+    const noticed=await publish(noticedData,{dir:variants,name:'noticed'});
+    const calmData=structuredClone({...richPlain,id:'6'.repeat(64)});
+    calmData.outcome.agreement={state:'same',shownAt};calmData.outcome.criteria[0].was='failed';
+    const calm=await publish(calmData,{dir:variants,name:'calm'});
     const richContent=[...storyText(richPlain),'Русский','Українська'];
     // The served session knows the folder of its project, as an agent session does.
     const sessionFolder='/srv/dev/Parcel Shop';
@@ -196,6 +208,8 @@ try {
     await page.waitForURL(hosted.url+'review.html#summary');
     await page.locator('#summary.on').waitFor();
     assert.equal(await text('#sumVerdict'),'2 критерия: 2 не проверено');
+    // This server has no agent session behind it: the decisions can be copied, and there is nobody to send them to.
+    assert(await page.isVisible('#sumCopy'));assert(await page.isHidden('#sumSend'));
     // The session told its folder: the setting shows it, and the link appears once an editor is chosen.
     await click('#result');
     assert(await page.isHidden('#editorLink'));
@@ -233,9 +247,16 @@ try {
     assert.deepEqual(await cells(1),richPlain.steps.brief.map(step=>step.label));
     // Every status carries a sign next to its text, and the author's caveat is shown as text.
     assert.equal(await page.locator('.sumTable td:nth-child(3) .sumState svg').count(),2);
-    assert.match(await text('.sumTable tbody tr:first-child td:last-child'),/1 · Разрешённые статусы\s*Сделано частично\s*<b>Кнопка<\/b> в интерфейсе не изменена\.\s*3 · Проверка правила\s*Не пройден/);
+    assert.match(await text('.sumTable tbody tr:first-child td:nth-child(4)'),/1 · Разрешённые статусы\s*Сделано частично\s*<b>Кнопка<\/b> в интерфейсе не изменена\.\s*3 · Проверка правила\s*Не пройден/);
     assert.equal(await page.locator('#summaryView b:text("Кнопка")').count(),0);
-    assert.match(await text('.sumTable tbody tr:last-child td:last-child'),/Нет разбора результата/);
+    assert.match(await text('.sumTable tbody tr:last-child td:nth-child(4)'),/Нет разбора результата/);
+    // The last column is the developer's own decision: two switches with a sign and a word each, none pressed yet.
+    assert.equal(await text('.sumTable thead th:last-child'),'Ваше решение');
+    assert.deepEqual(await page.locator('.sumTable tbody tr:first-child .sumChoice button').evaluateAll(list=>list.map(node=>[node.textContent,node.getAttribute('aria-pressed'),node.querySelectorAll('svg').length])),
+        [['Принять','false',1],['На доработку','false',1]]);
+    assert.equal(await page.locator('.sumTable tbody tr:first-child .sumDecide').getAttribute('aria-label'),'Ваше решение по «'+richPlain.steps.brief[0].label+'»');
+    assert.equal(await text('#sumLine'),'');
+    assert.equal(await text('#sumCopy'),'Скопировать итог');
     assert.match(await text('#summaryView'),/Вне согласованных критериев · 1[^]*2 · Попутная правка\s*Не проверено[^]*Изменено, но не объяснено · 1[^]*test\/orders\.test\.js/);
     // A chapter link switches to the result and selects that chapter.
     await click('.sumTable [data-go="2"]');
@@ -411,8 +432,15 @@ try {
     assert.equal(await text('#sumVerdict'),'2 критерії: 1 з непройденою перевіркою, 1 не показано в результаті · 1 розділ поза узгодженими критеріями · 1 змінений файл не пояснено');
     assert.match(await text('#summaryView'),/Узгоджені критерії[^]*Перевірка не пройшла[^]*Зроблено частково[^]*Не показано в результаті[^]*Поза узгодженими критеріями · 1[^]*Не перевірено[^]*Змінено, але не пояснено · 1/);
     assert.deepEqual(await leftovers(page,richContent,'[ыэъё]'),[]);
-    assert.deepEqual((await leftovers(page,richContent,'\\b(Summary|Confirmed|Not verified|Partly done|Differs|Check failed|Not shown|Outside|Changed but|Criterion|Status)\\b'))
+    assert.deepEqual((await leftovers(page,richContent,'\\b(Summary|Confirmed|Not verified|Partly done|Differs|Check failed|Not shown|Outside|Changed but|Criterion|Status|Accept|Accepted|Needs work|Your decision|Copy summary|Clear decisions|Note)\\b'))
         .filter(found=>!/^(title|taskId)\b/.test(found)),[]);
+    // The decisions in Ukrainian: the switches, the line of counts and the row that is accepted despite its status.
+    await click('.sumTable tbody tr:first-child [data-decide="accepted"]');await click('.sumTable tbody tr:last-child [data-decide="rework"]');
+    assert.deepEqual(await page.locator('.sumTable tbody tr:first-child .sumChoice button').allTextContents(),['Прийняти','На доопрацювання']);
+    assert.equal(await text('#sumLine'),'Прийнято 1 з 2 · 1 на доопрацювання · 1 прийнято попри проблему');
+    assert.equal(await text('.sumTable tbody tr:first-child .sumDespite'),'Прийнято попри проблему');
+    assert.equal(await text('#sumCopy'),'Скопіювати підсумок');assert.equal(await text('#sumClear'),'Скинути рішення');
+    assert.deepEqual(await leftovers(page,richContent,'[ыэъё]'),[]);
     await page.context().close();
     // The browser language is used next, and English when it is not one of the three.
     for(const [locale,expected,label] of [['uk-UA','uk','Завдання'],['ru-RU','ru','Задача'],['de-DE','en','Task']]){
@@ -423,6 +451,196 @@ try {
         assert.equal(await text('#brief'),label);
         await page.context().close();
     }
+
+    // The developer's decisions in the Summary. Opened as a file: they are kept in this browser, copied as Markdown,
+    // and there is no agent to send them to.
+    const copying=`Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{if(window.refuseCopy)throw new DOMException('denied','NotAllowedError');window.copied=text}}})`;
+    page=await open({locale:'en-US',setup:copying});
+    await page.goto(pathToFileURL(outcome).href+'#summary');
+    await page.locator('#summary.on').waitFor();
+    const row=n=>page.locator('.sumTable tbody tr').nth(n);
+    const pressed=()=>page.locator('.sumDecide').evaluateAll(list=>list.map(box=>[...box.querySelectorAll('[data-decide]')].find(node=>node.getAttribute('aria-pressed')==='true')?.dataset.decide??null));
+    const focused=()=>page.evaluate(()=>document.activeElement.dataset.decide??document.activeElement.className);
+    const stored=()=>page.evaluate(id=>JSON.parse(localStorage.getItem('dash-review2.decisions.'+id)),richPlain.id);
+    assert.equal(await text('.sumTable thead th:last-child'),'Your decision');
+    assert.deepEqual(await pressed(),[null,null,null]);
+    assert.equal(await text('#sumLine'),'');
+    assert(await page.isHidden('#sumSend'));assert(await page.isHidden('#sumClear'));
+    assert.equal(await stored(),null);
+    // Accepting a criterion whose check failed is allowed: the row keeps its status and says what was overridden.
+    await row(0).locator('[data-decide="accepted"]').click();
+    assert.deepEqual(await pressed(),['accepted',null,null]);
+    assert.equal(await focused(),'accepted');
+    assert.equal((await row(0).locator('td').nth(1).textContent()).trim(),'Check failed');
+    assert.equal(await row(0).locator('.sumDespite').textContent(),'Accepted despite a problem');
+    assert.equal(await row(0).locator('.sumDespite svg').count(),1);
+    assert.equal(await text('#sumLine'),'Accepted 1 of 2 · 1 accepted despite a problem');
+    assert(await page.isVisible('#sumClear'));
+    // The keyboard reaches every switch. Space presses it and the focus stays there; the note is the next stop.
+    await row(1).locator('[data-decide="rework"]').focus();
+    await page.keyboard.press('Space');
+    assert.equal(await focused(),'rework');
+    assert.deepEqual(await pressed(),['accepted','rework',null]);
+    assert.equal(await row(1).locator('.sumDespite').count(),0);
+    await page.keyboard.press('Tab');
+    assert.equal(await focused(),'sumNote');
+    assert.equal(await page.evaluate(()=>[document.activeElement.maxLength,document.activeElement.placeholder,document.activeElement.getAttribute('aria-label')].join('|')),
+        '300|What has to change|Note on “'+richPlain.steps.brief[1].label+'”');
+    await page.keyboard.type('Show *why* the status');await page.keyboard.press('Enter');await page.keyboard.type(' is unknown');
+    assert.equal(await row(1).locator('.sumNote').inputValue(),'Show *why* the status is unknown');
+    assert.equal(await text('#sumLine'),'Accepted 1 of 2 · 1 needs work · 1 accepted despite a problem');
+    assert(await page.isVisible('#summaryView'),'typing a note never leaves the summary');
+    // A click on "Needs work" goes on to the note. A chapter outside the criteria is decided the same way.
+    const beyond=page.locator('.sumOutside .sumDecide');
+    await beyond.locator('[data-decide="rework"]').click();
+    assert.equal(await focused(),'sumNote');
+    await page.keyboard.type('Not asked for');
+    assert.equal(await text('#sumLine'),'Accepted 1 of 2 · 1 needs work · 1 accepted despite a problem · outside the criteria: accepted 0 of 1, 1 needs work');
+    // An accepted row takes a note when asked. The pressed switch pressed again takes the decision back with its note.
+    await row(0).locator('[data-note]').click();
+    assert.equal(await focused(),'sumNote');
+    await page.keyboard.type('x');
+    await row(0).locator('[data-decide="accepted"]').click();
+    assert.deepEqual(await pressed(),[null,'rework','rework']);
+    assert.equal(await row(0).locator('.sumNote, [data-note], .sumDespite').count(),0);
+    await row(0).locator('[data-decide="accepted"]').click();
+    const kept={criteria:{0:{state:'accepted',note:''},1:{state:'rework',note:'Show *why* the status is unknown'}},outside:{1:{state:'rework',note:'Not asked for'}}};
+    assert.deepEqual(await stored(),kept);
+    // Kept in this browser under the id of the walkthrough, never in the file. A reload brings everything back.
+    assert(!readFileSync(outcome,'utf8').includes('Not asked for'));
+    await page.reload();
+    await page.locator('#summary.on').waitFor();
+    assert.deepEqual(await pressed(),['accepted','rework','rework']);
+    assert.equal(await row(1).locator('.sumNote').inputValue(),'Show *why* the status is unknown');
+    assert.equal(await beyond.locator('.sumNote').inputValue(),'Not asked for');
+    assert.equal(await row(0).locator('.sumDespite').textContent(),'Accepted despite a problem');
+    assert.equal(await text('#sumLine'),'Accepted 1 of 2 · 1 needs work · 1 accepted despite a problem · outside the criteria: accepted 0 of 1, 1 needs work');
+    assert.deepEqual(await leftovers(page,richContent),[]);
+    // "Copy summary" puts Markdown on the clipboard: titles, statuses, decisions and names inside the repository.
+    const short=revision=>'`'+revision.slice(0,7)+'`';
+    const markdown=['## Summary: '+richPlain.title,'',
+        'Parcel · WEB-42 · revisions '+short(richPlain.base)+' → '+short(richPlain.head),'',
+        '**2 criteria: 1 with a failing check, 1 not shown in the result · 1 chapter outside the agreed criteria · 1 changed file is not explained**','',
+        'Developer’s decisions: Accepted 1 of 2 · 1 needs work · 1 accepted despite a problem · outside the criteria: accepted 0 of 1, 1 needs work','',
+        '### Agreed criteria','',
+        '- **1. '+richPlain.steps.brief[0].label+'** — Check failed · **Accepted despite a problem**',
+        '  - Author’s caveat: \\<b\\>Кнопка\\</b\\> в интерфейсе не изменена.',
+        '  - In the result: '+richPlain.steps.result[0].label+'; '+richPlain.steps.result[2].label,
+        '- **2. '+richPlain.steps.brief[1].label+'** — Not shown in the result · **Needs work**',
+        '  - Note: Show \\*why\\* the status is unknown','',
+        '### Outside the agreed criteria','',
+        '- **2 · '+richPlain.steps.result[1].label+'** — Not verified · **Needs work**','  - Note: Not asked for','',
+        '### Changed but not explained · 1','','- `test/orders.test.js`','',
+        '### Failing checks · 1','','- '+richPlain.checks[0].name+' (`orders.test.js::cancel`) — Failed',''].join('\n');
+    await click('#sumCopy');
+    await page.waitForFunction(()=>window.copied);
+    assert.equal(await page.evaluate(()=>window.copied),markdown);
+    assert.equal(await text('#sumInfo'),'Copied as Markdown. Paste it into a merge request or a task comment.');
+    assert.doesNotMatch(markdown,/file:|\/tmp\/|\/home\//);
+    // When the browser refuses, the same text is shown selected, to be copied by hand.
+    await page.evaluate(()=>{window.refuseCopy=true});
+    await click('#sumCopy');
+    await page.locator('#sumCopyText').waitFor();
+    assert.equal(await page.inputValue('#sumCopyText'),markdown);
+    assert.equal(await text('#sumInfo p'),'The browser did not allow copying. Copy the selected text by hand.');
+    assert.deepEqual(await page.evaluate(()=>[document.activeElement.id,document.activeElement.selectionStart,document.activeElement.selectionEnd===document.activeElement.value.length]),['sumCopyText',0,true]);
+    // The chapter list marks what was sent back, next to what the engine flags, and nothing else.
+    await click('#result');
+    assert.deepEqual(await page.locator('#chapterList [data-chapter]').evaluateAll(rows=>rows.map(node=>[...node.querySelectorAll('.flag,.decided')].map(mark=>mark.getAttribute('aria-label')))),
+        [['Partly done'],['Needs work'],['Check failed']]);
+    assert.equal(await page.locator('#chapterList .decided svg').count(),1);
+    // From the last result chapter the summary leads to a task that has fewer chapters: its own list is drawn.
+    await click('[data-chapter="2"]');await click('#summary');await click('[data-criterion="0"]');
+    await page.locator('#brief.on').waitFor();
+    assert.equal(await text('#position'),'1 / 2');
+    assert.equal(await page.locator('#chapterList .decided').count(),0);
+    await click('#result');
+    // Narrow: the decisions stay in reach and nothing spills over.
+    await page.setViewportSize({width:390,height:844});
+    await click('#summary');
+    assert.equal(await page.evaluate(()=>document.body.scrollWidth<=innerWidth&&document.querySelector('#summaryView').scrollWidth<=document.querySelector('#summaryView').clientWidth),true);
+    assert.equal(await page.locator('.sumDecide').evaluateAll(list=>list.every(box=>{const {left,right}=box.getBoundingClientRect();return left>=0&&right<=innerWidth})),true);
+    await row(0).locator('[data-decide="rework"]').click();
+    assert.equal(await text('#sumLine'),'Accepted 0 of 2 · 2 need work · outside the criteria: accepted 0 of 1, 1 needs work');
+    await page.setViewportSize({width:1366,height:768});
+    // "Clear decisions" can be taken back at once. Left as it is, nothing remains in the storage.
+    await click('#sumClear');
+    assert.deepEqual(await pressed(),[null,null,null]);
+    assert.equal(await text('#sumLine'),'');
+    assert.equal(await text('#sumInfo p'),'The decisions are cleared.');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'sumUndo');
+    assert.equal(await stored(),null);
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await pressed(),['rework','rework','rework']);
+    assert.equal(await row(1).locator('.sumNote').inputValue(),'Show *why* the status is unknown');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'sumClear');
+    assert.deepEqual((await stored()).outside,kept.outside);
+    await click('#sumClear');await page.reload();
+    await page.locator('#summary.on').waitFor();
+    assert.deepEqual(await pressed(),[null,null,null]);
+    assert(await page.isHidden('#sumClear'));
+    // Another build of the same task starts from the decisions whose criterion kept its status, and says so.
+    await row(0).locator('[data-decide="accepted"]').click();
+    await page.goto(pathToFileURL(noticed).href+'#summary');
+    await page.locator('#summary.on').waitFor();
+    assert.deepEqual(await pressed(),['accepted',null,null]);
+    assert.match(await text('#sumInfo p'),/^1 decision carried over from the previous build of this task\./);
+    await click('#sumClear');
+    assert.deepEqual(await pressed(),[null,null,null]);
+
+    // The notices the engine supplies. The criteria differ from the ones shown before development: a warning with
+    // the list of changes. A criterion had another status in the previous build: said next to its status and in a line.
+    const moment=iso=>new Intl.DateTimeFormat('en',{dateStyle:'medium',timeStyle:'short'}).format(new Date(iso)).replace(/\s/g,' ');
+    const plainSpaces=async q=>(await text(q)).replace(/\s/g,' ');
+    assert.equal(await plainSpaces('.sumAgreement.is-changed p'),'The criteria differ from the ones shown before development, '+moment(shownAt)+'.');
+    assert.equal(await page.locator('.sumAgreement.is-changed').getAttribute('role'),'note');
+    assert.equal(await page.locator('.sumAgreement.is-changed > svg').count(),1);
+    assert.deepEqual(await page.locator('.sumAgreement li').allTextContents(),['added: '+richPlain.steps.brief[1].label,
+        'reworded: '+richPlain.steps.brief[0].label+' was: '+former,'removed: Письмо покупателю']);
+    assert.equal(await page.locator('.sumAgreement img').count(),0);
+    assert.equal(await plainSpaces('.sumPrevious'),'1 criterion changed its status since the previous build, '+moment(previousAt)+'.');
+    assert.deepEqual(await page.locator('.sumTable tbody tr').evaluateAll(rows=>rows.map(node=>node.cells[2].textContent.trim())),['was: Not verified →Check failed','Not shown in the result']);
+    // Both notices stand between the verdict and the table, and both go into the Markdown.
+    assert.deepEqual(await page.locator('.sumBody > *').evaluateAll(list=>list.map(node=>node.id||node.className||node.tagName).slice(0,6)),
+        ['eyebrow','sumVerdict','sumAgreement is-changed','sumPrevious','sumChips','sumActions']);
+    assert.deepEqual(await leftovers(page,[...richContent,former,'Письмо покупателю']),[]);
+    await page.evaluate(()=>{window.copied=''});
+    await click('#sumCopy');
+    await page.waitForFunction(()=>window.copied);
+    const exported=(await page.evaluate(()=>window.copied)).replace(/[\u00a0\u202f]/g,' ');
+    assert(exported.includes('**\n\n**The criteria differ from the ones shown before development, '+moment(shownAt)+'.**\n\n- added: '+richPlain.steps.brief[1].label+
+        '\n- reworded: '+richPlain.steps.brief[0].label+' (was: Отмена до \\<img src=x onerror="alert(1)"\\> отгрузки)\n- removed: Письмо покупателю\n\n'+
+        '1 criterion changed its status since the previous build, '+moment(previousAt)+'.\n\n### Agreed criteria\n\n- **1. '+richPlain.steps.brief[0].label+'** — Check failed (was: Not verified)\n'),exported);
+    assert.doesNotMatch(exported,/Developer’s decisions|Undecided/);
+    // The same criteria as before development: a calm line. A former status equal to the present one says nothing.
+    await page.goto(pathToFileURL(calm).href+'#summary');
+    await page.locator('#summary.on').waitFor();
+    assert.equal(await plainSpaces('.sumAgreement.is-same'),'The criteria are the ones shown before development, '+moment(shownAt)+'.');
+    assert.equal(await page.locator('.sumAgreement.is-same').getAttribute('role'),null);
+    assert.equal(await page.locator('.sumAgreement ul, .sumPrevious, .sumWas').count(),0);
+    // A file without these fields shows neither notice.
+    await page.goto(pathToFileURL(outcome).href+'#summary');
+    await page.locator('#summary.on').waitFor();
+    assert.equal(await page.locator('.sumAgreement, .sumPrevious, .sumWas').count(),0);
+    assert.deepEqual(await pressed(),['accepted',null,null]);
+    // The dates follow the language of the interface.
+    await click('#settings');await page.selectOption('#language','ru');
+    await page.goto(pathToFileURL(noticed).href+'#summary');
+    await page.locator('#summary.on').waitFor();
+    assert.match(await plainSpaces('.sumAgreement.is-changed p'),/^Критерии отличаются от показанных до разработки, (19|20|21) дек\. 2026 г\., \d\d:\d\d\.$/);
+    assert.match(await plainSpaces('.sumPrevious'),/^1 критерий сменил статус с предыдущей сборки, (21|22|23) дек\. 2026 г\., \d\d:\d\d\.$/);
+    assert.deepEqual(await page.locator('.sumAgreement li b').allTextContents(),['добавлен:','переформулирован:','убран:']);
+    assert.equal(await text('.sumWas'),'было: Не проверено →');
+    await page.context().close();
+    // Without storage the decisions work for this page, and the page says how long they last.
+    page=await open({locale:'en-US',setup:`for(const name of ['getItem','setItem','removeItem'])Storage.prototype[name]=()=>{throw new DOMException('blocked','SecurityError')}`});
+    await page.goto(pathToFileURL(outcome).href+'#summary');
+    await page.locator('#summary.on').waitFor();
+    assert.equal(await text('#sumInfo'),'');
+    await page.locator('.sumTable tbody tr').nth(1).locator('[data-decide="accepted"]').click();
+    assert.equal(await text('#sumLine'),'Accepted 1 of 2 · 1 accepted despite a problem');
+    assert.equal(await text('#sumInfo'),'Browser storage is unavailable. The decisions last until the page is reloaded.');
+    await page.context().close();
 
     // A first visit: one line under the header, nothing over the code, nothing playing. Closed once, it stays closed.
     page=await open({locale:'en-US',fresh:true});
@@ -617,8 +835,12 @@ try {
     await click('#cancelDraft');await click('#quit');
     await click('#summary');
     assert.equal(await text('#sumVerdict'),'No agreed criteria · 1 chapter outside the agreed criteria · 1 changed file is not explained');
-    assert.match(await text('#summaryView .sumChapters li'),/1 · [^]*Partly done$/);
+    assert.match(await text('#summaryView .sumChapters li'),/^1 · [^]*Partly doneAcceptNeeds work$/);
     assert.equal(await page.locator('#summaryView .sumChapters p').count(),0);
+    // Without a task every chapter is outside the criteria, and the line of counts is about the chapters.
+    await click('.sumOutside [data-decide="accepted"]');
+    assert.equal(await text('#sumLine'),'Accepted 1 of 1 · 1 accepted despite a problem');
+    assert.equal(await text('.sumOutside .sumDespite'),'Accepted despite a problem');
     await click('#result');
     // A window made narrow and wide again gets back the panels of its theme.
     await page.setViewportSize({width:800,height:700});
@@ -630,7 +852,7 @@ try {
     assert(await page.isHidden('#requirements'));
     await page.context().close();
     assert.deepEqual(errors,[]);
-    console.log('Chrome · offline + HTTP · ru, en, uk · help, first visit, editor link · OK');
+    console.log('Chrome · offline + HTTP · ru, en, uk · help, first visit, editor link, decisions and notices · OK');
 }finally{
     await browser?.close();server?.close();
     rmSync(dir,{recursive:true,force:true});rmSync(variants,{recursive:true,force:true});rmSync(repo,{recursive:true,force:true});

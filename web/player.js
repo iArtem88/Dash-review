@@ -2,6 +2,7 @@ import {t,number,language,setLanguage,chooseLanguage,languages,languageNames,loc
 import {historyItem} from './history.js';
 import {checksView,checkSummary} from './checks.js';
 import {summaryTools} from './summary.js';
+import {cleanDecisions,emptyDecisions,decide,summaryMarkdown,agentMessage,rememberDecisions,carryDecisions} from './decisions.js';
 import {helpPanel,strip} from './help.js';
 import {cleanRoot,cleanTemplate,currentLine,editorChoices,editorName,editorUrl} from './editor-link.js';
 import {connectAgent,agentActions} from './agent.js';
@@ -26,7 +27,8 @@ const data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob($('data').te
 const {paths,files,voices,screens}=data;
 const prefs={
  get(key,initial){try{return JSON.parse(localStorage.getItem('dash-review2.'+key))??initial}catch{return initial}},
- set(key,value){try{localStorage.setItem('dash-review2.'+key,JSON.stringify(value));return true}catch{return false}}
+ set(key,value){try{localStorage.setItem('dash-review2.'+key,JSON.stringify(value));return true}catch{return false}},
+ drop(key){try{localStorage.removeItem('dash-review2.'+key);return true}catch{return false}}
 };
 // The viewer's saved choice wins over the language of the built file and of the browser.
 setLanguage(chooseLanguage(prefs.get('lang',null),data.lang,navigator.languages));
@@ -72,6 +74,8 @@ const icons={
  cross:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9l6 6m0-6-6 6',differ:'M5 9h14M5 15h14M15 5 9 19',
  half:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3v18M8.5 4v16M5 7v10',dash:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12h8',
  ask:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.1 1-1.1 1.8M12 16.6v.4',
+ // Decisions in the Summary: a switch that is not pressed yet, and a problem an acceptance overrides.
+ tick:'M5 12.5l4.5 4.5L19 7.5',warn:'M12 3.5 2.5 20h19zM12 10v4.5m0 2.6v.4',
 };
 $('symbols').innerHTML=Object.entries(icons).map(([id,d])=>'<symbol id="i-'+id+'" viewBox="0 0 24 24"><path d="'+d+'"/></symbol>').join('');
 const icon=id=>'<svg aria-hidden="true"><use href="#i-'+id+'"/></svg>';
@@ -119,6 +123,25 @@ for(const key of ['brief','result'])$(key).hidden=!available.includes(key);
 const outcome=sourceSteps.length?data.outcome:undefined,summaryUi=outcome&&summaryTools(data,icon,escape);
 let summaryOpen=false;
 $('summary').hidden=!outcome;
+// The developer's decisions on the criteria of this walkthrough. They are kept in this browser under the id of
+// the walkthrough and are never part of the file. Without storage they last until the page is reloaded.
+const decisionKey='decisions.'+data.id;
+let decisions=cleanDecisions(prefs.get(decisionKey,null),outcome),decisionsKept=true,cleared=null,sumNote=null,copyText='',shownInfo=null;
+// Accepted rows whose note the viewer has opened.
+const noting=new Set();
+const decided=()=>Object.keys(decisions.criteria).length+Object.keys(decisions.outside).length;
+// A named task also remembers its decisions by criterion title, so the next build of that task starts from them.
+const taskKey=outcome&&data.task&&data.task!==data.project?'decisions.task.'+JSON.stringify([data.project,data.task]):null;
+function keepDecisions(){
+ decisionsKept=decided()?prefs.set(decisionKey,decisions):prefs.drop(decisionKey);
+ if(taskKey){if(decided())prefs.set(taskKey,rememberDecisions(data,decisions));else prefs.drop(taskKey)}
+}
+// A build opened for the first time takes over the decisions whose criterion kept its status since they were made.
+let carriedOver=null;
+if(taskKey&&prefs.get(decisionKey,null)===null){
+ const taken=carryDecisions(data,prefs.get(taskKey,null));
+ if(taken.carried||taken.dropped){carriedOver=taken;if(taken.carried){decisions=taken.decisions;decisionsKept=prefs.set(decisionKey,decisions)}}
+}
 const narrow=()=>innerWidth<=1030;
 let phase='result',speaker=savedVoice,steps=[],track,ends,index=0,view,version,mode=data.changes.length?'changed':'all',preferred=variant==='focus'?'page':'clip',manual=false,follow=true,want=false,token=0;
 let treeOpen=variant==='workbench'&&!narrow(),criteria=variant==='review'&&!narrow()&&entries.length>0,chapters=!narrow();
@@ -484,7 +507,7 @@ function nav(){
   const start=time(ends[i-1]??0),active=i===index;
   const thumb=s.target.screen?'<img alt="" src="'+screens[s.target.frames.at(-1)[1]]+'">':icon('code');
   const prefix=variant==='focus'?'<span class="thumb">'+thumb+'</span>':'<em>'+(active?icon('wave'):String(i+1).padStart(2,'0'))+'</em>';
-  return '<div class="chapterRow"><button data-chapter="'+i+'" class="'+(active?'on':'')+'" aria-current="'+active+'">'+prefix+'<span><b>'+escape(s.label)+'</b><small>'+(variant==='focus'?start:escape(byId(s.target.id).name))+'</small></span>'+(summaryUi&&phase==='result'?summaryUi.flag(s):'')+(variant==='focus'?'':'<time>'+start+'</time>')+'</button></div>';
+  return '<div class="chapterRow"><button data-chapter="'+i+'" class="'+(active?'on':'')+'" aria-current="'+active+'">'+prefix+'<span><b>'+escape(s.label)+'</b><small>'+(variant==='focus'?start:escape(byId(s.target.id).name))+'</small></span>'+(summaryUi&&phase==='result'?summaryUi.flag(s,decisions):'')+(variant==='focus'?'':'<time>'+start+'</time>')+'</button></div>';
  }).join('');
  refreshMarkers();
  $('chapterList').querySelector('.on').scrollIntoView({block:'nearest'});
@@ -563,10 +586,88 @@ function showSummary(show){
  $('summaryView').hidden=!show;
  phaseButtons();
  // Drawn when opened and emptied when left, so it never keeps the text of another language.
- $('summaryView').innerHTML=show?summaryUi.page():'';
+ sumNote=null;
+ if(show)drawSummary();else $('summaryView').innerHTML='';
  // Focus moves to the verdict, so the keyboard and a screen reader continue from the top of the summary.
  if(show){$('summaryView').scrollTop=0;$('sumVerdict').focus({preventScroll:true})}
- else redraw();
+ // The chapter list carries the marks of the decisions made in the summary. While another phase is being loaded
+ // the chapter number may not exist in it yet: that list is drawn right after.
+ else{if(steps[index])nav();redraw()}
+}
+function drawSummary(){
+ $('summaryView').innerHTML=summaryUi.page({decisions,agent:!!sendToAgent,noting});
+ shownInfo=null;drawActions();
+}
+// The decisions sent to the agent last live in a discussion of their own, where the reply appears.
+const reviewThread=()=>threads.findLast(item=>item.review===true);
+function sentState(){
+ const last=sendToAgent&&reviewThread()?.messages.findLast(m=>m.by==='me');
+ if(!last?.delivery)return null;
+ return last.sent===JSON.stringify(decisions)?last.delivery:'stale';
+}
+// The line under the buttons: what the last action did, or how far the decisions sent to the agent have got.
+function actionInfo(){
+ const say=text=>'<p>'+text+'</p>';
+ if(sumNote==='copied')return say(t('accept.copied'));
+ if(sumNote==='manual')return say(t('accept.copyManually'))+'<textarea id="sumCopyText" readonly rows="9" spellcheck="false" aria-label="'+escape(t('accept.copy.text'))+'">'+escape(copyText)+'</textarea>';
+ if(sumNote==='cleared')return say(t('accept.cleared'))+'<button type="button" id="sumUndo">'+icon('return')+t('accept.undo')+'</button>';
+ if(sumNote==='empty')return say(t('accept.send.empty'));
+ const sent=sentState();
+ return (carriedOver?say((carriedOver.carried?t('accept.carried',{count:carriedOver.carried}):'')+
+   (carriedOver.dropped?' '+t('accept.carried.dropped',{count:carriedOver.dropped}):'')):'')+
+  (decisionsKept?'':say(t('accept.volatile')))+
+  (sent?say(t('accept.sent.'+sent))+'<button type="button" id="sumThread">'+icon('chat')+t('accept.sent.open')+'</button>':'');
+}
+// The count of decisions, the buttons that depend on them and the line under the buttons. The table stays as it is.
+function drawActions(){
+ if(!summaryOpen)return;
+ $('sumLine').textContent=summaryUi.line(decisions);
+ $('sumSend').hidden=!sendToAgent;$('sumClear').hidden=!decided();
+ const html=actionInfo();
+ if(html!==shownInfo)$('sumInfo').innerHTML=shownInfo=html;
+}
+function decideRow(button,pointer){
+ const box=button.closest('.sumDecide'),{kind}=box.dataset,i=Number(box.dataset.index),key=kind+':'+i,old=decisions[kind][i];
+ const choice=button.dataset.decide;
+ if(choice){
+   // The pressed switch pressed again takes the decision back. A note moves with a changed decision.
+   decisions=decide(decisions,kind,i,old?.state===choice?null:choice,old?.note);
+   if(!decisions[kind][i])noting.delete(key);
+   keepDecisions();sumNote=cleared=null;
+ }else noting.add(key);
+ box.outerHTML=summaryUi.control(decisions,kind,i,noting.has(key));
+ const fresh=$('summaryView').querySelector('.sumDecide[data-kind="'+kind+'"][data-index="'+i+'"]'),note=fresh.querySelector('.sumNote');
+ // A click goes on to the note of a row sent back. The keyboard stays on the switch it pressed.
+ (note&&(!choice||(pointer&&decisions[kind][i]?.state==='rework'))?note:fresh.querySelector('[data-decide="'+choice+'"]')).focus();
+ drawActions();
+}
+async function copySummary(){
+ copyText=summaryMarkdown(data,decisions,t,{lang:language()});
+ try{await navigator.clipboard.writeText(copyText);sumNote='copied'}catch{sumNote='manual'}
+ drawActions();
+ if(sumNote==='manual'){$('sumCopyText')?.focus();$('sumCopyText')?.select()}
+}
+// The decisions go through the channel of the questions, as one more message of their own discussion. It is tied
+// to the first result chapter, because the channel takes a question only with a place in the walkthrough.
+function sendDecisions(){
+ const text=agentMessage(data,decisions,t);
+ if(!text){sumNote='empty';drawActions();return}
+ let thread=reviewThread();
+ if(!thread){
+   const step=sourceSteps[0],file=byId(step.target.id),shown=file.start?'after':'before';
+   thread={...createBranch(),phase:'result',index:0,view:file.id,version:shown,p:0,at:time(0),label:step.label,
+     criterion:entries[step.criterion]?.title??null,line:shown==='after'?file.start:file.oldStart,path:file.path,title:t('accept.thread'),review:true};
+   threads.push(thread);
+ }
+ const last=thread.messages.findLastIndex(m=>m.by==='me'),same=last>=0&&thread.messages[last].text===text?thread.messages[last].delivery:null;
+ sumNote=null;
+ // The same text is not queued twice. After a dropped connection it is delivered again under its first number.
+ if(!['sending','queued','received'].includes(same)){
+   if(same!=='offline')thread.messages.push({by:'me',text,sent:JSON.stringify(decisions)});
+   persistThreads();
+   sendToAgent(thread,same==='offline'?last:thread.messages.length-1);
+ }
+ drawActions();
 }
 function pathOnly(path){
  popup(t('tree.pathOnly.title'),'<p style="overflow-wrap:anywhere">'+escape(path)+'</p><p>'+t('tree.pathOnly.text')+'</p>');
@@ -574,6 +675,13 @@ function pathOnly(path){
 $('summary').onclick=()=>showSummary(true);
 $('summaryView').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
+ if(b.closest('.sumDecide')){decideRow(b,e.detail>0);return}
+ if(b.id==='sumCopy'){copySummary();return}
+ if(b.id==='sumSend'){sendDecisions();return}
+ // Clearing can be taken back until the next decision.
+ if(b.id==='sumClear'){cleared=decisions;decisions=emptyDecisions();noting.clear();keepDecisions();sumNote='cleared';drawSummary();$('sumUndo').focus();return}
+ if(b.id==='sumUndo'){decisions=cleared;cleared=null;keepDecisions();sumNote=null;drawSummary();$('sumClear').focus();return}
+ if(b.id==='sumThread'){jumpThread(reviewThread());return}
  const {go:chapter,criterion,file}=b.dataset;
  if(criterion!==undefined){load('brief',speaker,+criterion);$('play').focus();return}
  if(chapter!==undefined){
@@ -586,6 +694,16 @@ $('summaryView').onclick=e=>{
  if(phase==='result')showSummary(false);else load('result',speaker);
  explore(known.id);$('resume').focus();
 };
+$('summaryView').addEventListener('input',e=>{
+ const box=e.target.closest('.sumDecide');
+ if(!box||!e.target.classList.contains('sumNote'))return;
+ const {kind}=box.dataset,i=Number(box.dataset.index),own=decisions[kind][i];
+ if(!own)return;
+ decisions=decide(decisions,kind,i,own.state,e.target.value);
+ keepDecisions();sumNote=null;drawActions();
+});
+// A note is one line: Enter has nothing to add to it.
+$('summaryView').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('sumNote'))e.preventDefault()});
 $('chapterList').onclick=e=>{const b=e.target.closest('[data-chapter]');if(!b)return;if(narrow()){chapters=false;panels()}go(+b.dataset.chapter,want)};
 $('cards').onclick=e=>{
  const b=e.target.closest('[data-card]');if(!b)return;
@@ -697,6 +815,7 @@ async function refreshLibrary(){
   if(!sendToAgent&&response.headers.get('X-DashReview-Agent')==='mcp'){
     sendToAgent=connectAgent({story:data.id,threads,stamp:t=>when(t,voices,speaker),changed:deliveryChanged});
     if(branch&&!$('discussionBody').hidden)showDiscussion();
+    drawActions();
   }
   const items=await response.json();
   library=items.filter(v=>typeof v.name==='string'&&v.name.endsWith('.html')&&!v.name.includes('/')&&
@@ -866,7 +985,7 @@ function changeLanguage(code){
  tabline();showWindow();tree();nav();controls();
  // Closed panels keep their last text. They are drawn again or emptied until they are opened.
  historyItems();draft('question');
- if(summaryOpen)$('summaryView').innerHTML=summaryUi.page();
+ if(summaryOpen)drawSummary();
  $('threadTitle').textContent=t('discussion.title');
  for(const id of ['anchor','messages','threadPicker','dtitle','content'])$(id).replaceChildren();
  if(route==='settings'){settings();$('language').focus()}
@@ -1046,6 +1165,7 @@ function deliveryChanged(thread,answered=false){
  const open=branch===thread&&!$('discussion').hidden&&!$('discussionBody').hidden;
  if(answered&&!open)thread.unread=true;
  persistThreads();
+ if(thread.review)drawActions();
  if(open){
    const node=$('messages');
    const nearEnd=node.scrollHeight-node.scrollTop<node.clientHeight+60;

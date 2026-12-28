@@ -86,15 +86,14 @@ export function compileStory(story, snapshot, mediaDir, narration, evidence) {
     for (const phase of ['brief','result']) {
         steps[phase] = (script[phase] || []).map((ch,i) => {
             const where = phase + '[' + (i+1) + ']';
-            // A task chapter marked `context` is background, not a criterion: nothing in the result can answer it.
-            const background = n => Boolean(story.brief?.[n]?.context);
-            let criterion = phase === 'result' && story.brief
-                ? (ch.criterion === null ? null : (ch.criterion ?? i+1) - 1) : i;
+            // `criterion: N` names the N-th criterion of the task, from one. A task chapter marked `context` is
+            // background, not a criterion: it is not counted, so the numbers are the ones of the task itself.
+            const real = (story.brief || []).flatMap((chapter, at) => chapter.context ? [] : [at]);
+            const criterion = phase === 'result' && story.brief
+                ? (ch.criterion === null ? null : real[(ch.criterion ?? i+1) - 1]) : i;
             requireValue(!ch.context || phase === 'brief', () => t('story.contextInBrief',{where}));
-            requireValue(phase !== 'result' || ch.criterion == null || !background(criterion), () => t('story.criterionIsContext',{where}));
-            if (phase === 'result' && ch.criterion === undefined && background(criterion)) criterion = null;
             requireValue(ch.criterion===undefined || (phase === 'result' && story.brief), () => t('story.criterionNeedsBrief',{where}));
-            requireValue(!story.brief || criterion < story.brief.length, () => t('story.noCriterion',{where}));
+            requireValue(phase !== 'result' || !story.brief || criterion !== undefined, () => t('story.noCriterion',{where,count:real.length}));
             // The verdict is the author's claim about a result chapter. A check chapter speaks through its report.
             requireValue(ch.verdict===undefined || phase === 'result', () => t('story.verdictInResult',{where}));
             requireValue(ch.verdict===undefined || !ch.check, () => t('story.verdictOnCheck',{where}));

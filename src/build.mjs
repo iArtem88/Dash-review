@@ -24,13 +24,18 @@ export function buildStory(story,{repo,media,worktree=false,narration,evidence,a
     return compileStory(story,git,media,narration,report);
 }
 
-export function loadStory({input,repo,media,worktree,evidence,usage,allowSecretLike}) {
+// The story as its author wrote it, with the measured usage of the operator when there is one.
+export function readStory({input,usage}) {
     let story = parseStory(readInput(input,512*1024,t('label.story')));
     if (usage!==undefined) {
         if(story.usage)throw Error(t('build.usageTwice'));
         story=parseStory(Buffer.from(JSON.stringify({...story,usage})));
     }
-    return buildStory(story,{repo,media,worktree,evidence,allowSecretLike});
+    return story;
+}
+
+export function loadStory({input,repo,media,worktree,evidence,usage,allowSecretLike}) {
+    return buildStory(readStory({input,usage}),{repo,media,worktree,evidence,allowSecretLike});
 }
 
 export async function publish(data, {dir,name,replace=false}) {

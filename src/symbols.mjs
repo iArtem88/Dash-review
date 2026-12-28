@@ -349,10 +349,22 @@ export function createResolver() {
         const versions = cache.get(language);
         if (!versions.has(text)) versions.set(text,indexFor(path,text));
         const index = versions.get(text);
-        const line = index.get(language===phpLanguage ? symbol.replace(/^\\/,'') : symbol);
+        const name = language===phpLanguage ? symbol.replace(/^\\/,'') : symbol;
+        let line = index.get(name);
+        if (line===undefined) {
+            // A PHP name may leave its namespace out when exactly one declaration of the file ends with it. A member
+            // without its container is not accepted in any language: it could silently land on another declaration.
+            const tails = [...index].filter(([known]) => known.endsWith('\\'+name));
+            if (tails.length) line = tails.length===1 ? tails[0][1] : null;
+        }
         if (index.partial && !line) throw Error(t('symbols.syntax'));
         if (line===null) throw Error(t('symbols.ambiguous'));
-        if (!line) throw Error(t('symbols.notFound'));
+        if (!line) {
+            // Say what the file does declare: the author sees the expected form of a name at once.
+            const names = [...index].filter(([,at]) => at).map(([known]) => known);
+            throw Error(t('symbols.notFound')+' '+(names.length ? t('symbols.available',{names:names.slice(0,12).join(', ')+
+                (names.length>12 ? ', …' : '')}) : t('symbols.none')));
+        }
         return line;
     };
 }

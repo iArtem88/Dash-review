@@ -10,9 +10,9 @@ import {usualPort} from './server.mjs';
 
 export {version};
 export const image = 'dash-review-engine:' + version;
-const proxied = new Set(['draft','auto','validate','build','junit','usage','serve','mcp','demo']);
+const proxied = new Set(['draft','auto','validate','build','junit','usage','serve','mcp','demo','summary']);
 // Options whose value is a path the container has to see, and those that make no sense inside it.
-const pathOptions = new Set(['--markdown','--evidence','--usage']);
+const pathOptions = new Set(['--markdown','--evidence','--usage','--files-from']);
 const hostOnly = new Set(['--dir','--media','--piper','--vosk','--port']);
 const forwarded = ['DASH_REVIEW_WORKTREE','DASH_REVIEW_EVIDENCE','DASH_REVIEW_LANG'];
 
@@ -41,14 +41,18 @@ export function dockerPlan(command, args, {cwd, env = process.env, platform = pr
         const arg = args[i];
         if (hostOnly.has(arg)) throw Error(t('docker.hostOnly', {option: arg}));
         if (arg === '--repo') { repo = path.resolve(cwd, args[++i] ?? ''); rest.push('--repo', '/repo'); }
+        // `--files-from -` is standard input: it reaches the engine through the container's own.
+        else if (arg === '--files-from' && args[i+1] === '-') rest.push(arg, args[++i]);
         else if (pathOptions.has(arg)) rest.push(arg, local(args[++i] ?? ''));
         else if (arg.startsWith('--')) rest.push(arg);
         // Paths inside the repository use forward slashes whatever the host shell prefers.
         else if (i > 0 && ['--file','--allow-secret-like'].includes(args[i-1])) rest.push(platform === 'win32' ? arg.replaceAll('\\', '/') : arg);
-        else rest.push(i > 0 && ['--base','--head','--title','--task','--phase','--name','--revision','--observed-at','--run','--turn'].includes(args[i-1])
+        else rest.push(i > 0 && ['--base','--head','--title','--task','--project','--phase','--name','--revision','--observed-at','--run','--turn'].includes(args[i-1])
             ? arg : local(arg));
     }
     if (['draft','auto','validate','build'].includes(command) && !rest.includes('--repo')) rest.push('--repo', '/repo');
+    // Inside the container the project is always /repo. Its name on the host keeps the memory of tasks apart per project.
+    if (command === 'auto' && !rest.includes('--project')) rest.push('--project', path.basename(repo) || 'Git');
     // The sample walkthrough reads nothing of the user's, so no project is mounted for it.
     const project = command === 'demo' ? ['-w', '/tmp'] : ['-v', repo + ':/repo:ro', '-v', cwd + ':/work:ro', '-w', '/work'];
     const run = ['run','--rm','-i','--init','--label','dash-review=1', ...project, '-v', data + ':/data', '-e', 'HOME=/tmp',

@@ -131,7 +131,7 @@ test('plans the container run: read-only project, data on the host, loopback por
     assert.deepEqual(auto.slice(0,4),['run','--rm','-i','--init']);
     for(const pair of [['-v','/srv/dev/shop:/repo:ro'],['-v','/srv/dev/shop:/work:ro'],['-v','/srv/dev/.dash-review:/data'],['--user','1000:1000']])
         assert.ok(auto.join(' ').includes(pair.join(' ')),pair.join(' '));
-    assert.deepEqual(auto.slice(auto.indexOf(image)),[image,'auto','--file','src/a.php','--markdown','docs/task.md','--task','T-1','--repo','/repo']);
+    assert.deepEqual(auto.slice(auto.indexOf(image)),[image,'auto','--file','src/a.php','--markdown','docs/task.md','--task','T-1','--repo','/repo','--project','shop']);
     assert.ok(!auto.includes('-p'));
     // Another repository is mounted as the project; files next to the caller stay reachable.
     const other=dockerPlan('build',['story.json','--repo','../api','--replace'],posix);
@@ -159,7 +159,7 @@ test('plans the container run: read-only project, data on the host, loopback por
     const windows=dockerPlan('auto',['--file','src\\a.php','--markdown','docs\\task.md'],{cwd:'C:\\Users\\me\\shop',env:{},platform:'win32',data:'C:\\Users\\me\\.dash-review'});
     assert.ok(windows.includes('C:\\Users\\me\\shop:/repo:ro'));
     assert.ok(!windows.includes('--user'));
-    assert.deepEqual(windows.slice(windows.indexOf(image)+1),['auto','--file','src/a.php','--markdown','docs/task.md','--repo','/repo']);
+    assert.deepEqual(windows.slice(windows.indexOf(image)+1),['auto','--file','src/a.php','--markdown','docs/task.md','--repo','/repo','--project','shop']);
 });
 
 // On Windows the bridge always runs in the container, so there is nothing to start on the host.
@@ -197,4 +197,19 @@ test('setup docker downloads the published image, builds only on request or as a
     assert.match(tools.calls().at(-1),/--build-arg VOICE=0 /);
     assert.equal(run(['setup','docker','--off'],env).status,0);
     assert.equal(settings({DASH_REVIEW_HOME:join(dir,'home')}).engine,undefined);
+});
+
+test('the example in the skill is a valid story and shows every field the skill explains',async()=>{
+    const {parseStory}=await import('../src/story.mjs');
+    const text=personalSkill();
+    const [,json]=/```json\n([\s\S]+?)\n```/.exec(text);
+    const {story}=JSON.parse(json);
+    const parsed=parseStory(Buffer.from(JSON.stringify(story)));
+    assert.equal(parsed.brief.filter(chapter=>chapter.context).length,1);
+    assert.deepEqual(parsed.result.map(chapter=>chapter.criterion),[1,1,2,null]);
+    assert.ok(parsed.result.some(chapter=>chapter.check===parsed.checks[0].ref));
+    assert.ok(parsed.result.some(chapter=>chapter.verdict==='partial'&&chapter.detail));
+    assert.ok(parsed.result.some(chapter=>chapter.tabs?.length)&&parsed.result.some(chapter=>chapter.symbol));
+    // The installed skill is self-contained: no variable to resolve, one absolute path to the guide.
+    assert.doesNotMatch(text,/DASH_REVIEW_ROOT/);
 });

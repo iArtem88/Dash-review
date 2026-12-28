@@ -150,10 +150,17 @@ export function autoStory(options, operator) {
     return autoReview(options, operator).story;
 }
 
+// The project as the walkthrough names it: the given one, otherwise the name of the folder.
+export const projectName = (repo, project) => project ?? label(basename(resolve(repo)) || 'Git');
+// Without an explicit phase a task description means both parts, and no description means the result alone.
+export const phaseOf = ({phase, markdown}) => phase ?? (markdown === undefined ? 'result' : 'both');
+
 // The second argument belongs to the operator. Files rejected by a filter are left out and returned in `skipped`.
 // `lang` is the language of the generated story: an explicit value wins, otherwise the engine language.
+// `brief` holds the chapters of the task as it was shown on its own before (see tasks.mjs). It comes from the
+// engine's memory, never from the caller, and stands in for the task when only the result is asked for.
 export function autoReview({repo,base,head,paths:requested,title,project,task,markdown,usage,worktree=false,
-    lang=language(),phase=markdown === undefined ? 'result' : 'both'}, {media,narration,allowSecretLike}={}) {
+    lang=language(),phase=phaseOf({markdown})}, {media,narration,allowSecretLike,brief:remembered}={}) {
     const say = speaker(lang);
     if (!['brief','result','both'].includes(phase)) throw Error(t('auto.phase'));
     if (worktree && head !== undefined) throw Error(t('auto.worktreeOrHead'));
@@ -165,7 +172,7 @@ export function autoReview({repo,base,head,paths:requested,title,project,task,ma
     const paths = (requested ?? Object.keys(git.sources)).filter(path => Object.hasOwn(git.sources, path));
     const description = markdown === undefined ? {} : taskDescription(markdown, paths, say);
     const story = {
-        version:1, lang, project:project ?? label(basename(resolve(repo)) || 'Git'),
+        version:1, lang, project:projectName(repo, project),
         title:title ?? label(description.heading ?? say('story.defaultTitle')),
         base:git.base, head:git.head, files:paths
     };
@@ -181,6 +188,10 @@ export function autoReview({repo,base,head,paths:requested,title,project,task,ma
         if (!texts[0]) throw Error(t('auto.needTask'));
         criteria = texts.map(text => ({text, mentioned:references(text, paths)}));
         story.brief = briefChapters(criteria, git, paths, say);
+    } else if (remembered) {
+        // A changed file is linked to a remembered criterion by the same rule: its path is named in the text.
+        criteria = remembered.map(chapter => ({text:chapter.text, mentioned:chapter.context ? [] : references(chapter.text ?? '', paths)}));
+        story.brief = remembered;
     }
     if (phase !== 'brief') {
         const changed = new Set(git.changes.map(item => item.path));

@@ -47,6 +47,8 @@ dash-review auto --open
 * **Task.** The agreed criteria, tied to the places in the code where they will be solved.
 * **Result.** Chapters that explain each decision next to the code: before, after, compared. The author is your agent; Dash Review checks that the named files, lines and declarations exist in the given revisions.
 * **Summary.** For every criterion: confirmed by a test, not verified, partly done, differs from the task, check failed, or not shown. Separately: changes outside the agreed criteria and changed files the walkthrough says nothing about. The statuses are computed by the engine from explicit rules, without a language model.
+* **Your decision.** Accept each criterion or send it back with a note; copy the summary as Markdown for a merge request, or send it to the agent. After a rework you see what changed since last time, and your earlier decisions stay where the status is the same.
+* **Honest criteria.** A task shown before development is remembered by the engine: if the result comes with different criteria, the summary says what was added, removed and reworded.
 * **Questions.** A discussion is tied to a line and a chapter. The agent answers in the same window.
 * **Voice.** Local speech synthesis for English, Russian and Ukrainian: `dash-review setup voice --lang en|ru|uk`. Without a voice there are captions.
 * **One file.** A walkthrough is a self-contained HTML file: it opens with a double click, with no server and no internet. The library of walkthroughs: `dash-review serve`.

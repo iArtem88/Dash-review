@@ -90,7 +90,11 @@ test('the agreed terms are used in each language',()=>{
         'summary.status.failed':['Check failed','Проверка не прошла','Перевірка не пройшла'],
         'summary.status.missing':['Not shown in the result','Не показано в результате','Не показано в результаті'],
         'summary.outside.title':['Outside the agreed criteria','Вне согласованных критериев','Поза узгодженими критеріями'],
-        'summary.unexplained.title':['Changed but not explained','Изменено, но не объяснено','Змінено, але не пояснено']
+        'summary.unexplained.title':['Changed but not explained','Изменено, но не объяснено','Змінено, але не пояснено'],
+        'accept.accept':['Accept','Принять','Прийняти'],'accept.rework':['Needs work','На доработку','На доопрацювання'],
+        'accept.state.accepted':['Accepted','Принято','Прийнято'],'accept.state.rework':['Needs work','На доработку','На доопрацювання'],
+        'accept.copy':['Copy summary','Скопировать итог','Скопіювати підсумок'],
+        'accept.clear':['Clear decisions','Сбросить решения','Скинути рішення']
     };
     for (const [key,values] of Object.entries(terms)) languages.forEach((code,i)=>assert.equal(dictionaries[code][key],values[i],code+' '+key));
     // Ukrainian must not keep Russian-only letters.
@@ -108,7 +112,7 @@ test('every key used by the code and the templates exists',()=>{
     assert.doesNotMatch(html,cyrillic,'the template keeps neutral English only');
     assert.match(html,/<html lang="en">/);
     const prefixes=new Set();
-    for (const name of ['player.js','checks.js','summary.js','help.js','agent.js','dictation.js','offline.js']) {
+    for (const name of ['player.js','checks.js','summary.js','decisions.js','help.js','agent.js','dictation.js','offline.js']) {
         const source=read(name);
         assert.doesNotMatch(source,cyrillic,name+' still has hard-coded text');
         for (const argument of firstArguments(source)) {
@@ -131,6 +135,8 @@ test('every key used by the code and the templates exists',()=>{
         'agent.':['sending','queued','received','offline','rejected'],
         'summary.part.':['confirmed','failed','differs','partial','missing','unverified'],
         'summary.status.':['confirmed','failed','differs','partial','missing','unverified'],
+        'accept.state.':['accepted','rework','none','despite'],'agreement.kind.':['added','removed','reworded'],
+        'accept.sent.':['sending','queued','received','answered','offline','rejected','stale'],
         'idea.':['origin','verify','improve'],'discussion.':['agent.title','agent.text','manual.title','manual.text'],
         'draft.':['question','reply','decision','export'].flatMap(kind=>['title','send','hint'].map(part=>kind+'.'+part))
     };

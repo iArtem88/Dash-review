@@ -18,9 +18,17 @@ test('PHP uses the identifier line and the complete active namespace',()=>{
     assert.equal(line('\\App\\Domain\\Orders\\Order::canCancel'),8);
     assert.equal(line('App\\Domain\\Orders\\cancel'),12);
     assert.equal(line('Other\\Order::canCancel'),14);
-    for (const name of ['Legacy','Order::canCancel','canCancel','Other\\Order::cancancel','App\\Domain\\Orders\\Order::canCancel()']) {
+    for (const name of ['Legacy','canCancel','Other\\Order::cancancel','App\\Domain\\Orders\\Order::canCancel()']) {
         assert.throws(()=>line(name),/не найдено/);
     }
+    // The namespace may be left out while exactly one declaration of the file ends with the name. Two namespaces
+    // with the same class are an ambiguity, and a member never stands without its container.
+    assert.equal(line('cancel'),12);
+    assert.equal(line('Orders\\cancel'),12);
+    assert.throws(()=>line('Order::canCancel'),/Неоднозначное/);
+    assert.throws(()=>line('Order'),/Неоднозначное/);
+    // A miss names what the file does declare.
+    assert.throws(()=>line('Legacy'),/В этой версии файла объявлены: App\\Domain\\Orders\\Order, App\\Domain\\Orders\\Order::canCancel, /);
 });
 
 test('PHP scopes braced and global namespaces and ignores calls, comments and unnamed containers',()=>{
@@ -128,9 +136,12 @@ test('PHP files rejected by the grammar resolve through php-parser with the same
     const check = (title,text) => {
         const line = lookup('src/Order.php',text);
         for (const [name,number] of Object.entries(expected)) assert.equal(line(name),number,title+' · '+name);
-        for (const name of ['Legacy','Order::canCancel','App\\Domain\\Orders\\State::Open','money']) {
+        for (const name of ['Legacy','App\\Domain\\Orders\\State::Open','canCancel']) {
             assert.throws(()=>line(name),/не найдено/,title+' · '+name);
         }
+        // Without the namespace, in a file with a single one.
+        assert.equal(line('Order::canCancel'),8,title);
+        assert.equal(line('money'),17,title);
     };
     check('grammar',source.join('\r\n'));
     for (const [title,code] of Object.entries(rejectedPhp)) check(title,[...source,code].join('\r\n'));
@@ -190,7 +201,8 @@ test('PHP addresses methods of a single anonymous class and conditional function
             assert.equal(helpers('App\\Support\\'+name),number,name);
         }
         assert.throws(()=>helpers('App\\Support\\legacy'),/Неоднозначное/);
-        for (const name of ['money','App\\Support\\local','App\\Support\\looped']) assert.throws(()=>helpers(name),/не найдено/);
+        for (const name of ['App\\Support\\local','App\\Support\\looped']) assert.throws(()=>helpers(name),/не найдено/);
+        assert.equal(helpers('money'),4);
     }
 });
 

@@ -42,7 +42,7 @@ const expected={
     en:{
         path:'File ".env" refused: hidden path (a segment starts with a dot)',
         line:'File "seed.php" refused: possible secret on line 3 (the value looks like a credential). The operator lifts a false positive: --allow-secret-like or DASH_REVIEW_ALLOW_SECRET_LIKE',
-        symbol:'result[1] · after · The declaration was not found in the selected file version. Check symbol and the side of the comparison.',
+        symbol:'result[1] · after · The declaration was not found in the selected file version. Check symbol and the side of the comparison. This version of the file declares: canCancel.',
         many:'21 files selected, at most 20 allowed. Shorten the list',
         field:'Invalid v1 story · / · extra',
         junit:'JUnit · line 1, column 20 · a DOCTYPE declaration is forbidden',
@@ -65,7 +65,7 @@ const expected={
     uk:{
         path:'Файл «.env» відхилено: прихований шлях (сегмент починається з крапки)',
         line:'Файл «seed.php» відхилено: можливий секрет у рядку 3 (значення схоже на облікові дані). Хибне спрацювання знімає оператор: --allow-secret-like або DASH_REVIEW_ALLOW_SECRET_LIKE',
-        symbol:'result[1] · після · Оголошення не знайдено у вибраній версії файлу. Перевірте symbol і сторону порівняння.',
+        symbol:'result[1] · після · Оголошення не знайдено у вибраній версії файлу. Перевірте symbol і сторону порівняння. У цій версії файлу оголошено: canCancel.',
         many:'Вибрано 21 файл, дозволено не більше ніж 20. Скоротіть список',
         field:'Некоректний сценарій v1 · / · extra',
         junit:'JUnit · рядок 1, позиція 20 · оголошення DOCTYPE заборонене',

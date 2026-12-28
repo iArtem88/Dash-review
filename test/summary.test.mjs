@@ -211,21 +211,38 @@ test('the viewer marks chapters that need attention and escapes what it draws',(
     } finally { setLanguage('en'); }
 });
 
-test('a task chapter marked as context is background: not judged, not counted, never the target of a result chapter',()=>{
+test('a task chapter marked as context is background: not judged, not counted, and criteria are numbered without it',()=>{
     const brief=[{...criterion(1),context:true},criterion(2),criterion(3)];
-    const data=compile({brief,result:[chapter(2),chapter(null)]});
+    // `criterion: 1` is the first real criterion of the task, whatever stands before it as background.
+    const data=compile({brief,result:[chapter(1),chapter(null)]});
     assert.deepEqual(status(data),['context','unverified','missing']);
+    assert.deepEqual(data.outcome.criteria[1].chapters,[0]);
     assert.equal(data.outcome.counts.criteria,2);
     assert.equal(data.steps.brief[0].context,true);
     assert.equal(Object.hasOwn(data.steps.brief[1],'context')&&data.steps.brief[1].context!==undefined,false);
-    // The text for the agent and the viewer's table leave it out and keep the numbers of the Task section.
-    assert.doesNotMatch(summaryText(data),/^1\. /m);
+    // The text for the agent and the viewer's table use the numbers of the task: 1 and 2.
     assert.match(summaryText(data),/^2 criteria: /);
+    assert.match(summaryText(data),/^1\. Критерий 2 — /m);
+    assert.match(summaryText(data),/^2\. Критерий 3 — /m);
+    assert.doesNotMatch(summaryText(data),/^3\. /m);
     const html=summaryTools(data,()=>'',String).page();
-    assert.equal((html.match(/class="sumNumber"/g)||[]).length,2);
-    // By position the first result chapter would answer the background: it lands outside the criteria instead.
+    assert.deepEqual([...html.matchAll(/class="sumNumber">(\d+)</g)].map(match=>match[1]),['1','2']);
+    // By position the first result chapter answers the first real criterion.
     const positional=compile({brief,result:[{...chapter(1),criterion:undefined}]});
-    assert.deepEqual(positional.outcome.outside.map(item=>item.chapter),[0]);
-    assert.throws(()=>compile({brief,result:[chapter(1)]}),/context/);
+    assert.deepEqual([positional.outcome.criteria[1].chapters,positional.outcome.outside],[[0],[]]);
+    // There are two criteria, so there is no third one; and background is a matter of the task alone.
+    assert.throws(()=>compile({brief,result:[chapter(3)]}),/от 1 до 2/);
     assert.throws(()=>compile({brief:[criterion(1)],result:[{...chapter(1),context:true}]}),/context/);
+});
+
+test('the text for the agent keeps what the author wrote next to a verdict, also under a failed check',()=>{
+    const data=compile({brief:[criterion(1),criterion(2)],checks,result:[
+        chapter(1,{verdict:'partial',detail:'Строка доставки\nпри нулевой цене не пишется.'}),checked(1,'failed'),
+        chapter(2,{verdict:'differs',detail:'Сделано через очередь.'})]},report());
+    const lines=summaryText(data).split('\n');
+    assert.equal(lines[1],'1. Критерий 1 — Check failed · Partly done: Строка доставки при нулевой цене не пишется.');
+    assert.equal(lines[2],'2. Критерий 2 — Differs from the task: Сделано через очередь.');
+    // A verdict without words of its own adds nothing: the chapter text is not a caveat.
+    const plain=compile({brief:[criterion(1)],result:[chapter(1,{verdict:'partial'})]});
+    assert.equal(summaryText(plain).split('\n')[1],'1. Критерий 1 — Partly done');
 });
